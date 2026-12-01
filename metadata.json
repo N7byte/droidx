@@ -1,0 +1,6 @@
+{
+  "name": "DroidCamX",
+  "description": "Turn your Android smartphone into a professional low-latency Windows webcam over Wi-Fi, USB, and Bluetooth.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

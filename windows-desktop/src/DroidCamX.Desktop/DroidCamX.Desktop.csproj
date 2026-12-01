@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.22621.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+    <ProjectReference Include="..\DroidCamX.Protocol\DroidCamX.Protocol.csproj" />
+    <ProjectReference Include="..\DroidCamX.Discovery\DroidCamX.Discovery.csproj" />
+    <ProjectReference Include="..\DroidCamX.Usb\DroidCamX.Usb.csproj" />
+    <ProjectReference Include="..\DroidCamX.WebRtc\DroidCamX.WebRtc.csproj" />
+    <ProjectReference Include="..\DroidCamX.VirtualCamera\DroidCamX.VirtualCamera.csproj" />
+    <ProjectReference Include="..\DroidCamX.Settings\DroidCamX.Settings.csproj" />
+  </ItemGroup>
+</Project>

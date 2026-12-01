@@ -1,0 +1,15 @@
+<Application x:Class="DroidCamX.Desktop.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <SolidColorBrush x:Key="BgPrimary" Color="#090B10"/>
+        <SolidColorBrush x:Key="BgSurface" Color="#111520"/>
+        <SolidColorBrush x:Key="BgCard" Color="#171D2B"/>
+        <SolidColorBrush x:Key="AccentBlue" Color="#3B82F6"/>
+        <SolidColorBrush x:Key="AccentPurple" Color="#8B5CF6"/>
+        <SolidColorBrush x:Key="StatusEmerald" Color="#10B981"/>
+        <SolidColorBrush x:Key="TextPrimary" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="TextSecondary" Color="#94A3B8"/>
+    </Application.Resources>
+</Application>

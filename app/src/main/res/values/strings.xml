@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DroidCamX</string>
+
+    <!-- Navigation & Screen Titles -->
+    <string name="nav_studio">Studio</string>
+    <string name="nav_connect">Connect</string>
+    <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Studio / Home -->
+    <string name="status_idle">Ready to stream</string>
+    <string name="status_discovering">Scanning LAN…</string>
+    <string name="status_connecting">Handshaking…</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_streaming">Live Webcam</string>
+    <string name="status_reconnecting">Reconnecting…</string>
+    <string name="status_error">Connection Error</string>
+
+    <string name="action_start_webcam">Start Webcam</string>
+    <string name="action_stop_webcam">Stop Webcam</string>
+    <string name="action_switch_camera">Switch Camera</string>
+    <string name="action_toggle_torch">Toggle Flashlight</string>
+    <string name="action_toggle_mic">Toggle Microphone</string>
+    <string name="action_remote_shutter">Capture Snapshot</string>
+    <string name="action_open_settings">Open Settings</string>
+    <string name="action_scan_qr">Scan Desktop QR</string>
+    <string name="action_connect_manual">Connect IP</string>
+
+    <!-- Connection Modes -->
+    <string name="mode_wifi">Wi-Fi</string>
+    <string name="mode_usb">USB</string>
+    <string name="mode_bluetooth">Bluetooth</string>
+
+    <!-- Notifications -->
+    <string name="fgs_channel_name">Webcam Streaming</string>
+    <string name="fgs_channel_desc">Keeps DroidCamX camera and audio streaming active in the background.</string>
+    <string name="fgs_notification_title">DroidCamX Live</string>
+    <string name="fgs_notification_stop">Stop</string>
+
+    <!-- Permissions -->
+    <string name="perm_camera_title">Camera Access Required</string>
+    <string name="perm_camera_body">DroidCamX needs access to your camera to stream live video to your Windows PC and scan desktop pairing QR codes.</string>
+    <string name="perm_grant_camera">Grant Camera Permission</string>
+    <string name="perm_bluetooth_body">Allow nearby Bluetooth permissions to discover and remote-control your paired Windows PC.</string>
+
+    <!-- Help & Setup -->
+    <string name="guide_title">Setup &amp; Troubleshooting</string>
+</resources>

@@ -1,0 +1,52 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "windows-desktop/**"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish DroidCamX.Desktop.exe
+        run: >
+          dotnet publish windows-desktop/src/DroidCamX.Desktop/DroidCamX.Desktop.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -o dist
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build Virtual Camera DLL (optional)
+        continue-on-error: true
+        run: >
+          msbuild windows-desktop/src/DroidCamX.VirtualCamera/native/DroidCamX.VirtualCamSource.vcxproj
+          /p:Configuration=Release /p:Platform=x64
+
+      - name: Collect virtual camera DLL (if built)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path windows-desktop -Recurse -Filter "DroidCamX.VirtualCamSource.dll" |
+            Select-Object -First 1 |
+            ForEach-Object { Copy-Item $_.FullName dist/ }
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: DroidCamX-Windows
+          path: dist/
+          if-no-files-found: error

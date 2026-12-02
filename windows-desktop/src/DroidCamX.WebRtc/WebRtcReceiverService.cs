@@ -94,9 +94,9 @@ public sealed class WebRtcReceiverService : IDisposable
     {
         _pc?.addIceCandidate(new RTCIceCandidateInit
         {
-            sdpMid = ice.sdpMid,
-            sdpMLineIndex = (ushort)ice.sdpMLineIndex,
-            candidate = ice.candidate
+            sdpMid = ice.SdpMid,
+            sdpMLineIndex = (ushort)ice.SdpMLineIndex,
+            candidate = ice.Candidate
         });
     }
 

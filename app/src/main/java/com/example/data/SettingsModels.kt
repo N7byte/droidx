@@ -31,7 +31,7 @@ enum class TransportPreference(val label: String) {
 }
 
 data class AppSettings(
-    val themePreference: ThemePreference = ThemePreference.DARK,
+    val themePreference: ThemePreference = ThemePreference.NIGHT,
     val resolutionPreset: ResolutionPreset = ResolutionPreset.FHD_1080P,
     val frameRate: FrameRateOption = FrameRateOption.FPS_30,
     val codecPreference: VideoCodecPreference = VideoCodecPreference.H264,

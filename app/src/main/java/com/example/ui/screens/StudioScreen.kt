@@ -5,15 +5,23 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -22,18 +30,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Flip
@@ -47,8 +53,6 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,8 +63,9 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,9 +79,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
@@ -87,14 +94,17 @@ import com.example.data.ResolutionPreset
 import com.example.ui.DroidCamViewModel
 import com.example.ui.components.CameraPreviewSurface
 import com.example.ui.components.ConnectionModeSelector
+import com.example.ui.components.GlassCard
 import com.example.ui.components.GradientPrimaryButton
 import com.example.ui.components.StatusPulseBadge
 import com.example.ui.components.TelemetryChip
-import com.example.ui.theme.ElectricBlue
-import com.example.ui.theme.RoyalPurple
+import com.example.ui.components.ThemeOptionChip
+import com.example.ui.components.ViewfinderCornerFrame
+import com.example.ui.theme.LocalDroidCamTokens
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusCoral
 import com.example.ui.theme.StatusEmerald
+import com.example.ui.theme.ThemePreference
 import java.util.Locale
 
 @Composable
@@ -121,7 +131,9 @@ fun StudioScreen(
                 PackageManager.PERMISSION_GRANTED
         )
     }
+    var previewViewRef by remember { mutableStateOf<PreviewView?>(null) }
     var showProControls by remember { mutableStateOf(false) }
+    var showThemeTray by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -142,12 +154,37 @@ fun StudioScreen(
         permissionLauncher.launch(reqs)
     }
 
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        hasCameraPerm = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        val pv = previewViewRef
+        if (hasCameraPerm && pv != null) {
+            viewModel.bindCamera(lifecycleOwner, pv)
+        }
+    }
+
+    LaunchedEffect(hasCameraPerm, previewViewRef) {
+        val pv = previewViewRef
+        if (hasCameraPerm && pv != null) {
+            viewModel.bindCamera(lifecycleOwner, pv)
+        }
+    }
+
     val isStreamingOrConnecting = session.connectionState == StreamConnectionState.STREAMING ||
         session.connectionState == StreamConnectionState.CONNECTING ||
         session.connectionState == StreamConnectionState.RECONNECTING
 
+    val quickThemes = remember {
+        listOf(
+            ThemePreference.NIGHT,
+            ThemePreference.LIGHT,
+            ThemePreference.CREAM,
+            ThemePreference.BLUSH,
+            ThemePreference.MINT
+        )
+    }
+
     if (isExpandedWidth) {
-        // Tablet / Landscape Studio layout: Side-by-side large preview + control deck
         Row(
             modifier = modifier
                 .fillMaxSize()
@@ -157,14 +194,16 @@ fun StudioScreen(
             StudioPreviewCard(
                 hasCameraPerm = hasCameraPerm,
                 onRequestCamera = requestMediaPermissions,
-                onBindPreview = { pv -> viewModel.bindCamera(lifecycleOwner, pv) },
+                onBindPreview = { pv ->
+                    previewViewRef = pv
+                    viewModel.bindCamera(lifecycleOwner, pv)
+                },
                 viewModel = viewModel,
                 session = session,
                 camState = camState,
+                settings = settings,
                 rtcStats = rtcStats,
                 health = health,
-                onNavigateQr = onNavigateQr,
-                onNavigateSettings = onNavigateSettings,
                 modifier = Modifier
                     .weight(1.35f)
                     .fillMaxHeight()
@@ -176,6 +215,19 @@ fun StudioScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                StudioHeaderBar(
+                    themeName = LocalDroidCamTokens.current.themeName,
+                    showThemeTray = showThemeTray,
+                    onToggleThemeTray = { showThemeTray = !showThemeTray },
+                    onNavigateQr = onNavigateQr,
+                    onNavigateSettings = onNavigateSettings
+                )
+                QuickThemeTray(
+                    visible = showThemeTray,
+                    themes = quickThemes,
+                    selected = settings.themePreference,
+                    onSelect = { viewModel.updateTheme(it) }
+                )
                 StudioControlsDeck(
                     viewModel = viewModel,
                     session = session,
@@ -191,28 +243,44 @@ fun StudioScreen(
             }
         }
     } else {
-        // Mobile Portrait Studio layout
         Column(
             modifier = modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
+            StudioHeaderBar(
+                themeName = LocalDroidCamTokens.current.themeName,
+                showThemeTray = showThemeTray,
+                onToggleThemeTray = { showThemeTray = !showThemeTray },
+                onNavigateQr = onNavigateQr,
+                onNavigateSettings = onNavigateSettings
+            )
+
+            QuickThemeTray(
+                visible = showThemeTray,
+                themes = quickThemes,
+                selected = settings.themePreference,
+                onSelect = { viewModel.updateTheme(it) }
+            )
+
             StudioPreviewCard(
                 hasCameraPerm = hasCameraPerm,
                 onRequestCamera = requestMediaPermissions,
-                onBindPreview = { pv -> viewModel.bindCamera(lifecycleOwner, pv) },
+                onBindPreview = { pv ->
+                    previewViewRef = pv
+                    viewModel.bindCamera(lifecycleOwner, pv)
+                },
                 viewModel = viewModel,
                 session = session,
                 camState = camState,
+                settings = settings,
                 rtcStats = rtcStats,
                 health = health,
-                onNavigateQr = onNavigateQr,
-                onNavigateSettings = onNavigateSettings,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(290.dp)
+                    .height(274.dp)
             )
 
             StudioControlsDeck(
@@ -232,195 +300,340 @@ fun StudioScreen(
 }
 
 @Composable
+private fun QuickThemeTray(
+    visible: Boolean,
+    themes: List<ThemePreference>,
+    selected: ThemePreference,
+    onSelect: (ThemePreference) -> Unit
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically() + fadeIn(tween(180)),
+        exit = shrinkVertically() + fadeOut(tween(140))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            themes.forEach { theme ->
+                ThemeOptionChip(
+                    preference = theme,
+                    selected = selected == theme,
+                    onClick = { onSelect(theme) },
+                    modifier = Modifier.testTag("studio_theme_${theme.name.lowercase()}")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioHeaderBar(
+    themeName: String,
+    showThemeTray: Boolean,
+    onToggleThemeTray: () -> Unit,
+    onNavigateQr: () -> Unit,
+    onNavigateSettings: () -> Unit
+) {
+    val tokens = LocalDroidCamTokens.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .background(
+                        Brush.linearGradient(listOf(tokens.accentStart, tokens.accentEnd)),
+                        RoundedCornerShape(12.dp)
+                    )
+                    .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Videocam,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+            Column {
+                Text("DroidCamX", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    text = "Pro Webcam Studio",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(CircleShape)
+                    .background(
+                        if (showThemeTray) tokens.accentStart.copy(alpha = 0.16f) else tokens.glassElevatedFill,
+                        CircleShape
+                    )
+                    .border(
+                        1.dp,
+                        if (showThemeTray) tokens.accentStart else tokens.glassBorderTop,
+                        CircleShape
+                    )
+                    .clickable(onClick = onToggleThemeTray)
+                    .testTag("studio_quick_theme_button")
+                    .padding(horizontal = 11.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .background(tokens.swatchColor, CircleShape)
+                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f), CircleShape)
+                )
+                Text(
+                    text = themeName,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (showThemeTray) tokens.accentStart else MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            IconButton(
+                onClick = onNavigateQr,
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = tokens.glassElevatedFill,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                modifier = Modifier
+                    .border(1.dp, tokens.glassBorderTop, CircleShape)
+                    .testTag("studio_qr_button")
+            ) {
+                Icon(Icons.Rounded.QrCodeScanner, contentDescription = "Scan QR")
+            }
+            IconButton(
+                onClick = onNavigateSettings,
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = tokens.glassElevatedFill,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                modifier = Modifier
+                    .border(1.dp, tokens.glassBorderTop, CircleShape)
+                    .testTag("studio_settings_button")
+            ) {
+                Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.action_open_settings))
+            }
+        }
+    }
+}
+
+@Composable
 private fun StudioPreviewCard(
     hasCameraPerm: Boolean,
     onRequestCamera: () -> Unit,
-    onBindPreview: (androidx.camera.view.PreviewView) -> Unit,
+    onBindPreview: (PreviewView) -> Unit,
     viewModel: DroidCamViewModel,
     session: com.example.service.SessionRuntimeState,
     camState: com.example.camera.CameraControlsState,
+    settings: com.example.data.AppSettings,
     rtcStats: com.example.webrtc.WebRtcStats,
     health: com.example.camera.DeviceHealthTelemetry,
-    onNavigateQr: () -> Unit,
-    onNavigateSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0A0D14)),
-        border = BorderStroke(
-            1.dp,
-            if (session.connectionState == StreamConnectionState.STREAMING) {
-                StatusEmerald.copy(alpha = 0.6f)
-            } else {
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
-            }
-        )
+    val tokens = LocalDroidCamTokens.current
+    val shape = RoundedCornerShape(24.dp)
+    val isLive = session.connectionState == StreamConnectionState.STREAMING
+    val borderBrush = if (isLive) {
+        Brush.verticalGradient(listOf(StatusEmerald.copy(alpha = 0.85f), StatusEmerald.copy(alpha = 0.35f)))
+    } else {
+        Brush.verticalGradient(listOf(tokens.glassBorderTop, tokens.glassBorderBottom))
+    }
+
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(Color.Black, shape)
+            .border(1.2.dp, borderBrush, shape)
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (hasCameraPerm) {
-                CameraPreviewSurface(
-                    mirrorVideo = camState.mirrorVideo,
-                    rotationDegrees = camState.rotationDegrees,
-                    backgroundBlur = camState.backgroundBlur,
-                    currentZoom = camState.zoomRatio,
-                    minZoom = camState.minZoomRatio,
-                    maxZoom = camState.maxZoomRatio,
-                    onPreviewReady = onBindPreview,
-                    onTapFocus = { x, y, w, h -> viewModel.tapToFocus(x, y, w, h) },
-                    onPinchZoom = { viewModel.setZoom(it) },
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0xFF101626), Color(0xFF090B10))
-                            )
-                        )
-                        .padding(24.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Videocam,
-                        contentDescription = null,
-                        tint = ElectricBlue,
-                        modifier = Modifier.size(48.dp)
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.perm_camera_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.perm_camera_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.72f)
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Button(
-                        onClick = onRequestCamera,
-                        modifier = Modifier.testTag("grant_camera_button")
-                    ) {
-                        Text(stringResource(R.string.perm_grant_camera))
-                    }
-                }
-            }
-
-            // Top HUD Overlay
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter)
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                StatusPulseBadge(
-                    connectionState = session.connectionState,
-                    mode = session.mode
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    IconButton(
-                        onClick = onNavigateQr,
-                        colors = IconButtonDefaults.iconButtonColors(
-                            containerColor = Color.Black.copy(alpha = 0.55f),
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier.testTag("studio_qr_button")
-                    ) {
-                        Icon(Icons.Rounded.QrCodeScanner, contentDescription = "Scan QR")
-                    }
-                    IconButton(
-                        onClick = onNavigateSettings,
-                        colors = IconButtonDefaults.iconButtonColors(
-                            containerColor = Color.Black.copy(alpha = 0.55f),
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier.testTag("studio_settings_button")
-                    ) {
-                        Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.action_open_settings))
-                    }
-                }
-            }
-
-            // Bottom Overlay: Telemetry + Camera Flip/Torch
+        if (hasCameraPerm) {
+            CameraPreviewSurface(
+                mirrorVideo = camState.mirrorVideo,
+                rotationDegrees = camState.rotationDegrees,
+                backgroundBlur = camState.backgroundBlur,
+                currentZoom = camState.zoomRatio,
+                minZoom = camState.minZoomRatio,
+                maxZoom = camState.maxZoomRatio,
+                onPreviewReady = onBindPreview,
+                onTapFocus = { x, y, w, h -> viewModel.tapToFocus(x, y, w, h) },
+                onPinchZoom = { viewModel.setZoom(it) },
+                modifier = Modifier.fillMaxSize()
+            )
+            ViewfinderCornerFrame(isLive = isLive)
+        } else {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
+                    .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))
+                            listOf(tokens.bgMid, tokens.bgStart)
                         )
                     )
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
+                Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .size(72.dp)
+                            .border(1.dp, tokens.accentStart.copy(alpha = 0.28f), CircleShape)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .background(tokens.accentStart.copy(alpha = 0.16f), CircleShape)
+                            .border(1.dp, tokens.accentStart.copy(alpha = 0.45f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Videocam,
+                            contentDescription = null,
+                            tint = tokens.accentStart,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.perm_camera_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.perm_camera_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(14.dp))
+                Button(
+                    onClick = onRequestCamera,
+                    shape = CircleShape,
+                    modifier = Modifier.testTag("grant_camera_button")
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TelemetryChip(
-                            label = "FPS",
-                            value = "${rtcStats.actualFps}",
-                            accentColor = ElectricBlue
-                        )
-                        TelemetryChip(
-                            label = "KBPS",
-                            value = if (rtcStats.bitrateKbps > 0) "${rtcStats.bitrateKbps}" else "—",
-                            accentColor = RoyalPurple
-                        )
-                        TelemetryChip(
-                            label = "TEMP",
-                            value = String.format(Locale.US, "%.0f°C", health.temperatureCelsius),
-                            accentColor = if (health.thermalWarning) StatusAmber else StatusEmerald
-                        )
-                        TelemetryChip(
-                            label = if (health.isCharging) "CHG" else "BAT",
-                            value = "${health.batteryPercent}%",
-                            accentColor = if (health.batteryPercent < 20) StatusCoral else StatusEmerald
-                        )
-                    }
+                    Text(stringResource(R.string.perm_grant_camera))
+                }
+            }
+        }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (camState.hasFlash) {
-                            IconButton(
-                                onClick = { viewModel.toggleTorch() },
-                                colors = IconButtonDefaults.iconButtonColors(
-                                    containerColor = if (camState.torchEnabled) StatusAmber else Color.Black.copy(alpha = 0.6f),
-                                    contentColor = if (camState.torchEnabled) Color.Black else Color.White
-                                ),
-                                modifier = Modifier.testTag("torch_button")
-                            ) {
-                                Icon(
-                                    imageVector = if (camState.torchEnabled) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
-                                    contentDescription = stringResource(R.string.action_toggle_torch)
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = { viewModel.switchCamera() },
-                            colors = IconButtonDefaults.iconButtonColors(
-                                containerColor = Color.Black.copy(alpha = 0.6f),
-                                contentColor = Color.White
-                            ),
-                            modifier = Modifier.testTag("switch_camera_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Cameraswitch,
-                                contentDescription = stringResource(R.string.action_switch_camera)
-                            )
-                        }
+        // Top HUD Strip: Status + Output Spec Pill
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .padding(10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StatusPulseBadge(
+                connectionState = session.connectionState,
+                mode = session.mode
+            )
+
+            Surface(
+                shape = CircleShape,
+                color = tokens.hudFill,
+                border = BorderStroke(1.dp, tokens.hudBorder)
+            ) {
+                Text(
+                    text = "${settings.resolutionPreset.height}p • ${settings.frameRate.fps}fps",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+        }
+
+        // Bottom HUD Overlay: Telemetry + Camera Flip/Torch
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f))
+                    )
+                )
+                .padding(10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                TelemetryChip(
+                    label = "FPS",
+                    value = "${rtcStats.actualFps}",
+                    accentColor = tokens.accentStart
+                )
+                TelemetryChip(
+                    label = "KBPS",
+                    value = if (rtcStats.bitrateKbps > 0) "${rtcStats.bitrateKbps}" else "—",
+                    accentColor = tokens.accentEnd
+                )
+                TelemetryChip(
+                    label = "TEMP",
+                    value = String.format(Locale.US, "%.0f°C", health.temperatureCelsius),
+                    accentColor = if (health.thermalWarning) StatusAmber else StatusEmerald
+                )
+                TelemetryChip(
+                    label = if (health.isCharging) "CHG" else "BAT",
+                    value = "${health.batteryPercent}%",
+                    accentColor = if (health.batteryPercent < 20) StatusCoral else StatusEmerald
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (camState.hasFlash) {
+                    IconButton(
+                        onClick = { viewModel.toggleTorch() },
+                        colors = IconButtonDefaults.iconButtonColors(
+                            containerColor = if (camState.torchEnabled) StatusAmber else tokens.hudFill,
+                            contentColor = if (camState.torchEnabled) Color.Black else Color.White
+                        ),
+                        modifier = Modifier
+                            .border(1.dp, tokens.hudBorder, CircleShape)
+                            .testTag("torch_button")
+                    ) {
+                        Icon(
+                            imageVector = if (camState.torchEnabled) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
+                            contentDescription = stringResource(R.string.action_toggle_torch)
+                        )
                     }
+                }
+                IconButton(
+                    onClick = { viewModel.switchCamera() },
+                    colors = IconButtonDefaults.iconButtonColors(
+                        containerColor = tokens.hudFill,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .border(1.dp, tokens.hudBorder, CircleShape)
+                        .testTag("switch_camera_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Cameraswitch,
+                        contentDescription = stringResource(R.string.action_switch_camera)
+                    )
                 }
             }
         }
@@ -440,22 +653,20 @@ private fun StudioControlsDeck(
     hasCameraPerm: Boolean,
     onRequestPermissions: () -> Unit
 ) {
-    // Optional notification/status banner
+    val tokens = LocalDroidCamTokens.current
+
     AnimatedVisibility(visible = session.banner != null) {
         val banner = session.banner
         if (banner != null) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = if (banner.isWarning) StatusAmber.copy(alpha = 0.16f) else ElectricBlue.copy(alpha = 0.16f),
-                border = BorderStroke(
-                    1.dp,
-                    if (banner.isWarning) StatusAmber.copy(alpha = 0.5f) else ElectricBlue.copy(alpha = 0.5f)
-                )
+            val accent = if (banner.isWarning) StatusAmber else tokens.accentStart
+            GlassCard(
+                cornerRadius = 16.dp,
+                elevated = true,
+                accentBorder = accent,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp)
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -472,23 +683,45 @@ private fun StudioControlsDeck(
         }
     }
 
-    // Session info bar
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+    // Minimal Glass Target PC Bar
+    GlassCard(
+        cornerRadius = 18.dp,
+        elevated = true,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(
+                        if (session.targetHost.isNotBlank()) tokens.accentStart.copy(alpha = 0.14f)
+                        else tokens.glassFill,
+                        RoundedCornerShape(12.dp)
+                    )
+                    .border(1.dp, tokens.glassBorderBottom, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Computer,
+                    contentDescription = null,
+                    tint = if (session.connectionState == StreamConnectionState.STREAMING) {
+                        StatusEmerald
+                    } else {
+                        tokens.accentStart
+                    },
+                    modifier = Modifier.size(20.dp)
+                )
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = session.connectedPcName.ifBlank { "No PC Selected" },
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = if (session.sessionDurationSeconds > 0) {
@@ -499,25 +732,28 @@ private fun StudioControlsDeck(
                         session.statusDetail
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             OutlinedButton(
                 onClick = onNavigateConnect,
+                shape = CircleShape,
+                border = BorderStroke(1.dp, tokens.accentStart.copy(alpha = 0.5f)),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                 modifier = Modifier.testTag("pair_pc_shortcut")
             ) {
-                Text(if (session.targetHost.isBlank()) "Pair PC" else "Change")
+                Text(if (session.targetHost.isBlank()) "Pair PC" else "Switch")
             }
         }
     }
 
-    // Connection Mode Selector (Wi-Fi / USB / Bluetooth)
     ConnectionModeSelector(
         selectedMode = session.mode,
         onModeSelected = { viewModel.selectMode(it) }
     )
 
-    // Primary Start / Stop Webcam Button
     GradientPrimaryButton(
         text = if (isStreamingOrConnecting) {
             stringResource(R.string.action_stop_webcam)
@@ -537,7 +773,6 @@ private fun StudioControlsDeck(
         testTag = "start_stop_webcam_button"
     )
 
-    // Quick Action Strip (Mic, Shutter, Mirror, Rotate, Blur, Pro Camera Controls)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -588,26 +823,18 @@ private fun StudioControlsDeck(
         )
     }
 
-    // Expandable Pro Optics & Quality Drawer
     AnimatedVisibility(
         visible = showProControls,
         enter = expandVertically(),
         exit = shrinkVertically()
     ) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-        ) {
+        GlassCard(cornerRadius = 20.dp, elevated = true) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Camera Optics & Quality", style = MaterialTheme.typography.titleMedium)
 
-                // Zoom Slider
                 Column {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -617,18 +844,20 @@ private fun StudioControlsDeck(
                         Text(
                             text = String.format(Locale.US, "%.1fx", camState.zoomRatio),
                             style = MaterialTheme.typography.labelMedium,
-                            color = ElectricBlue
+                            color = tokens.accentStart
                         )
                     }
                     Slider(
                         value = camState.zoomRatio,
                         onValueChange = { viewModel.setZoom(it) },
                         valueRange = camState.minZoomRatio..camState.maxZoomRatio.coerceAtLeast(1.1f),
-                        colors = SliderDefaults.colors(thumbColor = ElectricBlue, activeTrackColor = ElectricBlue)
+                        colors = SliderDefaults.colors(
+                            thumbColor = tokens.accentStart,
+                            activeTrackColor = tokens.accentStart
+                        )
                     )
                 }
 
-                // Exposure EV Slider
                 if (camState.exposureMax > camState.exposureMin) {
                     Column {
                         Row(
@@ -637,21 +866,27 @@ private fun StudioControlsDeck(
                         ) {
                             Text("Exposure (EV)", style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                text = String.format(Locale.US, "%+.1f EV", camState.exposureIndex * camState.exposureStepEv),
+                                text = String.format(
+                                    Locale.US,
+                                    "%+.1f EV",
+                                    camState.exposureIndex * camState.exposureStepEv
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = RoyalPurple
+                                color = tokens.accentEnd
                             )
                         }
                         Slider(
                             value = camState.exposureIndex.toFloat(),
                             onValueChange = { viewModel.setExposure(it.toInt()) },
                             valueRange = camState.exposureMin.toFloat()..camState.exposureMax.toFloat(),
-                            colors = SliderDefaults.colors(thumbColor = RoyalPurple, activeTrackColor = RoyalPurple)
+                            colors = SliderDefaults.colors(
+                                thumbColor = tokens.accentEnd,
+                                activeTrackColor = tokens.accentEnd
+                            )
                         )
                     }
                 }
 
-                // Focus Mode (Auto / Manual)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -676,7 +911,6 @@ private fun StudioControlsDeck(
                     )
                 }
 
-                // Camera Lens Selector
                 if (camState.availableLenses.size > 1) {
                     Text("Camera Lens", style = MaterialTheme.typography.bodyMedium)
                     Row(
@@ -693,7 +927,6 @@ private fun StudioControlsDeck(
                     }
                 }
 
-                // Resolution & FPS Presets
                 Text("Video Quality", style = MaterialTheme.typography.bodyMedium)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -728,32 +961,41 @@ private fun QuickStudioToggle(
     onClick: () -> Unit,
     testTag: String
 ) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.testTag(testTag),
-        shape = RoundedCornerShape(14.dp),
-        color = if (active) ElectricBlue.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(
-            1.dp,
-            if (active) ElectricBlue.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-        )
+    val tokens = LocalDroidCamTokens.current
+    val shape = RoundedCornerShape(16.dp)
+    val bgColor by animateColorAsState(
+        targetValue = if (active) tokens.accentStart.copy(alpha = 0.18f) else tokens.glassFill,
+        animationSpec = tween(180),
+        label = "toggle_bg_$label"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (active) tokens.accentStart.copy(alpha = 0.72f) else tokens.glassBorderBottom,
+        animationSpec = tween(180),
+        label = "toggle_border_$label"
+    )
+
+    Column(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clip(shape)
+            .background(bgColor, shape)
+            .border(1.dp, borderColor, shape)
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+            .padding(horizontal = 13.dp, vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (active) ElectricBlue else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (active) tokens.accentStart else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(19.dp)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }

@@ -34,9 +34,7 @@ class SettingsRepository(private val context: Context) {
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         AppSettings(
-            themePreference = prefs[Keys.THEME]
-                ?.let { runCatching { ThemePreference.valueOf(it) }.getOrNull() }
-                ?: ThemePreference.DARK,
+            themePreference = ThemePreference.fromStored(prefs[Keys.THEME]),
             resolutionPreset = prefs[Keys.RESOLUTION]
                 ?.let { runCatching { ResolutionPreset.valueOf(it) }.getOrNull() }
                 ?: ResolutionPreset.FHD_1080P,

@@ -194,6 +194,9 @@ class UsbTunnelServer(
                 repeat(8) { ext = (ext shl 8) or input.read().toLong() }
                 len = ext
             }
+            if (len < 0L || len > 16_777_216L) {
+                throw EOFException("Invalid WS payload length: $len")
+            }
             val mask = if (masked) ByteArray(4) { input.read().toByte() } else null
             val payload = ByteArray(len.toInt())
             var read = 0

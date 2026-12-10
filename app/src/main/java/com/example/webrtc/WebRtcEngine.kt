@@ -1,12 +1,15 @@
 package com.example.webrtc
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.ImageFormat
 import android.graphics.Rect
 import android.graphics.YuvImage
 import android.os.SystemClock
 import android.util.Log
 import androidx.camera.core.ImageProxy
+import androidx.core.content.ContextCompat
 import com.example.protocol.IceCandidatePayload
 import com.example.protocol.SdpPayload
 import kotlinx.coroutines.CoroutineScope
@@ -185,19 +188,29 @@ class WebRtcEngine(
         val vTrack = pcf.createVideoTrack(VIDEO_TRACK_ID, vSource).apply { setEnabled(true) }
         videoTrack = vTrack
 
-        val audioConstraints = MediaConstraints().apply {
-            mandatory.add(MediaConstraints.KeyValuePair("googEchoCancellation", "true"))
-            mandatory.add(MediaConstraints.KeyValuePair("googNoiseSuppression", "true"))
-            mandatory.add(MediaConstraints.KeyValuePair("googAutoGainControl", "true"))
-        }
-        val aSource = pcf.createAudioSource(audioConstraints)
-        audioSource = aSource
-        val aTrack = pcf.createAudioTrack(AUDIO_TRACK_ID, aSource).apply { setEnabled(audioEnabled) }
-        audioTrack = aTrack
-
         val streamIds = listOf("droidcamx_stream")
         videoSender = pc.addTrack(vTrack, streamIds)
-        pc.addTrack(aTrack, streamIds)
+
+        val hasAudioPerm = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (hasAudioPerm) {
+            runCatching {
+                val audioConstraints = MediaConstraints().apply {
+                    mandatory.add(MediaConstraints.KeyValuePair("googEchoCancellation", "true"))
+                    mandatory.add(MediaConstraints.KeyValuePair("googNoiseSuppression", "true"))
+                    mandatory.add(MediaConstraints.KeyValuePair("googAutoGainControl", "true"))
+                }
+                val aSource = pcf.createAudioSource(audioConstraints)
+                audioSource = aSource
+                val aTrack = pcf.createAudioTrack(AUDIO_TRACK_ID, aSource).apply { setEnabled(audioEnabled) }
+                audioTrack = aTrack
+                pc.addTrack(aTrack, streamIds)
+            }.onFailure {
+                Log.w(TAG, "Audio track init skipped: ${it.message}")
+            }
+        }
 
         applyVideoSenderBitrate(targetBitrateKbps)
 

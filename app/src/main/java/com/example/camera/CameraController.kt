@@ -169,7 +169,9 @@ class CameraController(private val context: Context) {
         if (resolution == currentResolution && targetFps == currentTargetFps) return
         currentResolution = resolution
         currentTargetFps = targetFps
-        rebindUseCases()
+        ContextCompat.getMainExecutor(context).execute {
+            rebindUseCases()
+        }
     }
 
     fun switchFrontBack() {
@@ -255,12 +257,14 @@ class CameraController(private val context: Context) {
         }
 
         val analysis = analysisBuilder.build().also { useCase ->
-            useCase.setAnalyzer(analysisExecutor) { imageProxy ->
-                val listener = frameListener
-                if (listener != null) {
-                    listener.invoke(imageProxy)
-                } else {
-                    imageProxy.close()
+            if (!analysisExecutor.isShutdown) {
+                useCase.setAnalyzer(analysisExecutor) { imageProxy ->
+                    val listener = frameListener
+                    if (listener != null) {
+                        listener.invoke(imageProxy)
+                    } else {
+                        imageProxy.close()
+                    }
                 }
             }
         }

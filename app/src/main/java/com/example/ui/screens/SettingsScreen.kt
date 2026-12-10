@@ -1,28 +1,25 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.NetworkCheck
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Videocam
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,15 +37,19 @@ import com.example.data.FrameRateOption
 import com.example.data.ResolutionPreset
 import com.example.data.VideoCodecPreference
 import com.example.ui.DroidCamViewModel
-import com.example.ui.theme.ElectricBlue
+import com.example.ui.components.GlassCard
+import com.example.ui.components.ThemePreviewTile
+import com.example.ui.theme.LocalDroidCamTokens
 import com.example.ui.theme.ThemePreference
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     viewModel: DroidCamViewModel,
     onOpenGuide: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalDroidCamTokens.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
 
     Column(
@@ -59,6 +60,32 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
+
+        // Visual Frosted Theme Picker
+        SettingsSectionCard(title = "Appearance & Glass Theme", icon = Icons.Rounded.Palette) {
+            Text(
+                text = "Preview and switch between Night, Light, Cream, Blush, Mint, or System.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FlowRow(
+                maxItemsInEachRow = 3,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                ThemePreference.entries.forEach { theme ->
+                    ThemePreviewTile(
+                        preference = theme,
+                        selected = settings.themePreference == theme,
+                        onClick = { viewModel.updateTheme(theme) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("theme_chip_${theme.name.lowercase()}")
+                    )
+                }
+            }
+        }
 
         // Video Quality & Encoding
         SettingsSectionCard(title = "Video Quality & Encoding", icon = Icons.Rounded.HighQuality) {
@@ -76,6 +103,8 @@ fun SettingsScreen(
                 }
             }
 
+            HorizontalDivider(color = tokens.divider)
+
             Text("Frame Rate", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FrameRateOption.entries.forEach { fps ->
@@ -86,6 +115,8 @@ fun SettingsScreen(
                     )
                 }
             }
+
+            HorizontalDivider(color = tokens.divider)
 
             Text("Video Codec", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -108,6 +139,7 @@ fun SettingsScreen(
                 onCheckedChange = { viewModel.toggleMirror() },
                 testTag = "settings_mirror_switch"
             )
+            HorizontalDivider(color = tokens.divider)
             SettingsToggleRow(
                 title = "Background Blur",
                 subtitle = "Soft edge bokeh vignette during video calls",
@@ -115,6 +147,7 @@ fun SettingsScreen(
                 onCheckedChange = { viewModel.toggleBackgroundBlur() },
                 testTag = "settings_blur_switch"
             )
+            HorizontalDivider(color = tokens.divider)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -128,7 +161,10 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                OutlinedButton(onClick = { viewModel.cycleRotation() }) {
+                OutlinedButton(
+                    onClick = { viewModel.cycleRotation() },
+                    shape = CircleShape
+                ) {
                     Text("Rotate +90°")
                 }
             }
@@ -143,6 +179,7 @@ fun SettingsScreen(
                 onCheckedChange = { viewModel.updateAdaptiveBitrate(it) },
                 testTag = "settings_abr_switch"
             )
+            HorizontalDivider(color = tokens.divider)
             SettingsToggleRow(
                 title = "Automatic Reconnect",
                 subtitle = "Recover dropped Wi-Fi / USB sessions automatically",
@@ -150,6 +187,7 @@ fun SettingsScreen(
                 onCheckedChange = { viewModel.updateAutoReconnect(it) },
                 testTag = "settings_reconnect_switch"
             )
+            HorizontalDivider(color = tokens.divider)
             SettingsToggleRow(
                 title = "Microphone Enabled by Default",
                 subtitle = "Stream phone microphone audio to Windows",
@@ -157,6 +195,7 @@ fun SettingsScreen(
                 onCheckedChange = { viewModel.toggleMic() },
                 testTag = "settings_mic_switch"
             )
+            HorizontalDivider(color = tokens.divider)
             SettingsToggleRow(
                 title = "Keep Screen On",
                 subtitle = "Prevent display timeout while previewing in Studio",
@@ -166,43 +205,23 @@ fun SettingsScreen(
             )
         }
 
-        // Appearance
-        SettingsSectionCard(title = "Appearance", icon = Icons.Rounded.DarkMode) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ThemePreference.entries.forEach { theme ->
-                    FilterChip(
-                        selected = settings.themePreference == theme,
-                        onClick = { viewModel.updateTheme(theme) },
-                        label = {
-                            Text(
-                                when (theme) {
-                                    ThemePreference.DARK -> "Dark Studio"
-                                    ThemePreference.LIGHT -> "Light"
-                                    ThemePreference.SYSTEM -> "System"
-                                }
-                            )
-                        },
-                        modifier = Modifier.testTag("theme_chip_${theme.name.lowercase()}")
-                    )
-                }
-            }
-        }
-
         // Setup Guide & Troubleshooting
-        Card(
-            onClick = onOpenGuide,
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            border = BorderStroke(1.dp, ElectricBlue.copy(alpha = 0.4f))
+        GlassCard(
+            cornerRadius = 18.dp,
+            elevated = true,
+            accentBorder = tokens.accentStart,
+            onClick = onOpenGuide
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, tint = ElectricBlue)
+                Icon(
+                    Icons.AutoMirrored.Rounded.HelpOutline,
+                    contentDescription = null,
+                    tint = tokens.accentStart
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text("First-Time Setup & Troubleshooting", style = MaterialTheme.typography.titleMedium)
                     Text(
@@ -222,22 +241,17 @@ private fun SettingsSectionCard(
     icon: ImageVector,
     content: @Composable () -> Unit
 ) {
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-    ) {
+    val tokens = LocalDroidCamTokens.current
+    GlassCard(cornerRadius = 20.dp, elevated = true) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(icon, contentDescription = null, tint = ElectricBlue)
+                Icon(icon, contentDescription = null, tint = tokens.accentStart)
                 Text(title, style = MaterialTheme.typography.titleMedium)
             }
             content()

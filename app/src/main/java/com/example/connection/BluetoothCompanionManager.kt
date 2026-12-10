@@ -140,7 +140,12 @@ class BluetoothCompanionManager(
         _peers.value = bonded
 
         if (!receiverRegistered) {
-            context.registerReceiver(discoveryReceiver, IntentFilter(BluetoothDevice.ACTION_FOUND))
+            ContextCompat.registerReceiver(
+                context,
+                discoveryReceiver,
+                IntentFilter(BluetoothDevice.ACTION_FOUND),
+                ContextCompat.RECEIVER_EXPORTED
+            )
             receiverRegistered = true
         }
         runCatching {

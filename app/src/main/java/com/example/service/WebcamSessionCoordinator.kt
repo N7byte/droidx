@@ -1,7 +1,10 @@
 package com.example.service
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.content.ContextCompat
 import com.example.camera.CameraController
 import com.example.camera.DeviceHealthTelemetry
 import com.example.camera.DeviceTelemetryMonitor
@@ -235,6 +238,13 @@ class WebcamSessionCoordinator(private val appContext: Context) {
         _session.update { it.copy(banner = null) }
     }
 
+    fun hasCameraPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            appContext,
+            Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
     fun connectWithQr(payload: QrPairingPayload) {
         _session.update {
             it.copy(
@@ -262,13 +272,18 @@ class WebcamSessionCoordinator(private val appContext: Context) {
         startWifiStream(pc.hostIp, pc.port, token, pc.name)
     }
 
-    fun connectManualIp(host: String, port: Int, token: String, pcName: String = "Windows PC") {
+    fun connectManualIp(host: String, port: Int, token: String, pcName: String = "Windows PC"): Boolean {
         val cleanHost = host.trim()
         if (cleanHost.isBlank()) {
             _session.update { it.copy(banner = WebcamUiBanner("Enter a valid Windows PC IP address", true)) }
-            return
+            return false
+        }
+        if (port !in 1..65535) {
+            _session.update { it.copy(banner = WebcamUiBanner("Enter a valid port between 1 and 65535", true)) }
+            return false
         }
         startWifiStream(cleanHost, port, token.trim(), pcName.ifBlank { cleanHost })
+        return true
     }
 
     fun startPrimaryWebcamAction() {
@@ -339,6 +354,20 @@ class WebcamSessionCoordinator(private val appContext: Context) {
 
     fun startUsbStream() {
         usbTunnelServer.startServer()
+        if (!hasCameraPermission()) {
+            _session.update {
+                it.copy(
+                    mode = ConnectionMode.USB,
+                    connectionState = StreamConnectionState.IDLE,
+                    connectedPcName = "Windows PC (USB ADB)",
+                    targetHost = "127.0.0.1",
+                    targetPort = ProtocolConstants.USB_ADB_PORT,
+                    statusDetail = "Grant camera permission to start USB webcam",
+                    banner = WebcamUiBanner("Allow Camera access in Studio before starting USB stream.", true)
+                )
+            }
+            return
+        }
         _session.update {
             it.copy(
                 mode = ConnectionMode.USB,
@@ -365,6 +394,21 @@ class WebcamSessionCoordinator(private val appContext: Context) {
 
     private fun startWifiStream(host: String, port: Int, token: String, pcName: String) {
         signalingClient?.disconnect()
+        if (!hasCameraPermission()) {
+            _session.update {
+                it.copy(
+                    mode = ConnectionMode.WIFI,
+                    connectionState = StreamConnectionState.IDLE,
+                    targetHost = host,
+                    targetPort = port,
+                    pairingToken = token,
+                    connectedPcName = pcName,
+                    statusDetail = "PC paired ($pcName) — grant camera access to stream",
+                    banner = WebcamUiBanner("PC saved! Grant Camera permission in Studio and tap Start Webcam.", true)
+                )
+            }
+            return
+        }
         _session.update {
             it.copy(
                 mode = ConnectionMode.WIFI,
@@ -385,6 +429,7 @@ class WebcamSessionCoordinator(private val appContext: Context) {
                 val resolvedName = serverName.ifBlank { pcName }
                 _session.update {
                     it.copy(
+                        connectionState = StreamConnectionState.CONNECTING,
                         connectedPcName = resolvedName,
                         statusDetail = "Negotiating WebRTC ($preferredCodec)…"
                     )
@@ -430,7 +475,6 @@ class WebcamSessionCoordinator(private val appContext: Context) {
                     targetBitrateKbps = cfg.resolutionPreset.defaultBitrateKbps,
                     adaptiveBitrate = cfg.adaptiveBitrate
                 )
-                onStreamingEstablished(resolvedName, host, port)
             }
 
             override fun onSdpAnswer(sdp: SdpPayload) {

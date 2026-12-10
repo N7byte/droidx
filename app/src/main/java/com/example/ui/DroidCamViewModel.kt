@@ -86,7 +86,7 @@ class DroidCamViewModel(application: Application) : AndroidViewModel(application
     fun startWifiDiscovery() = coordinator.wifiDiscovery.startDiscovery()
     fun stopWifiDiscovery() = coordinator.wifiDiscovery.stopDiscovery()
     fun connectToPc(pc: DiscoveredPc, token: String = "") = coordinator.connectToDiscoveredPc(pc, token)
-    fun connectManual(host: String, port: Int, token: String) =
+    fun connectManual(host: String, port: Int, token: String): Boolean =
         coordinator.connectManualIp(host, port, token)
     fun connectWithQr(payload: QrPairingPayload) = coordinator.connectWithQr(payload)
 
@@ -101,6 +101,20 @@ class DroidCamViewModel(application: Application) : AndroidViewModel(application
 
     fun updateTheme(theme: ThemePreference) = viewModelScope.launch {
         coordinator.settingsRepository.updateTheme(theme)
+    }
+
+    fun cycleQuickTheme() {
+        val quickOrder = listOf(
+            ThemePreference.NIGHT,
+            ThemePreference.LIGHT,
+            ThemePreference.CREAM,
+            ThemePreference.BLUSH,
+            ThemePreference.MINT
+        )
+        val current = settings.value.themePreference
+        val idx = quickOrder.indexOf(current)
+        val next = quickOrder[(idx + 1) % quickOrder.size]
+        updateTheme(next)
     }
 
     fun updateResolution(preset: ResolutionPreset) = viewModelScope.launch {

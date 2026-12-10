@@ -23,6 +23,7 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
 
 /**
@@ -61,11 +62,13 @@ class WifiDiscoveryManager(
 
     fun startDiscovery() {
         refreshLocalIp()
-        if (_isScanning.value) return
+        if (_isScanning.value && udpJob?.isActive == true) return
         _isScanning.value = true
 
         acquireMulticastLock()
-        startMdnsDiscovery()
+        if (discoveryListener == null) {
+            startMdnsDiscovery()
+        }
         startUdpDiscoveryListener()
     }
 
@@ -174,9 +177,11 @@ class WifiDiscoveryManager(
         udpJob?.cancel()
         udpJob = scope.launch(Dispatchers.IO) {
             runCatching {
-                val socket = DatagramSocket(ProtocolConstants.UDP_DISCOVERY_PORT).apply {
+                val socket = DatagramSocket(null).apply {
+                    reuseAddress = true
                     broadcast = true
                     soTimeout = 1500
+                    bind(InetSocketAddress(ProtocolConstants.UDP_DISCOVERY_PORT))
                 }
                 udpSocket = socket
 

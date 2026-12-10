@@ -88,12 +88,24 @@ class SignalingClient(
 
     private fun openSocket() {
         reconnectJob?.cancel()
-        runCatching { webSocket?.close(1000, "Reconnect") }
-        val url = "ws://$targetHost:$targetPort/ws"
-        val request = Request.Builder().url(url).build()
+        val previous = webSocket
+        webSocket = null
+        runCatching { previous?.close(1000, "Reconnect") }
+
+        val formattedHost = if (targetHost.contains(':') && !targetHost.startsWith("[")) {
+            "[$targetHost]"
+        } else {
+            targetHost
+        }
+        val url = "ws://$formattedHost:$targetPort/ws"
+        val request = runCatching { Request.Builder().url(url).build() }.getOrElse { err ->
+            listener.onDisconnected(err.message ?: "Invalid server address", false)
+            return
+        }
 
         webSocket = okHttp.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(ws: WebSocket, response: Response) {
+                if (ws !== webSocket) return
                 Log.d(TAG, "WebSocket opened to $url")
                 reconnectAttempt = 0
                 val hello = AuthHelloPayload(
@@ -105,6 +117,7 @@ class SignalingClient(
             }
 
             override fun onMessage(ws: WebSocket, text: String) {
+                if (ws !== webSocket) return
                 handleEnvelope(ws, text)
             }
 
@@ -113,10 +126,12 @@ class SignalingClient(
             }
 
             override fun onClosed(ws: WebSocket, code: Int, reason: String) {
+                if (ws !== webSocket) return
                 handleDisconnect("Closed ($code): $reason")
             }
 
             override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
+                if (ws !== webSocket) return
                 handleDisconnect(t.message ?: "Connection failure")
             }
         })

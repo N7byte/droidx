@@ -85,6 +85,10 @@ class WebcamForegroundService : Service() {
             else -> {
                 val text = intent?.getStringExtra(EXTRA_STATUS_TEXT) ?: "Streaming live webcam feed"
                 val fgsType = computeForegroundServiceType()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && fgsType == 0) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 ServiceCompat.startForeground(
                     this,
                     NOTIFICATION_ID,
@@ -107,9 +111,6 @@ class WebcamForegroundService : Service() {
         var type = 0
         if (hasCam) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
         if (hasMic) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-        if (type == 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
-        }
         return type
     }
 

@@ -6,10 +6,12 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -37,8 +40,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -46,7 +47,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,10 +70,11 @@ import com.example.connection.ConnectionMode
 import com.example.protocol.ProtocolConstants
 import com.example.ui.DroidCamViewModel
 import com.example.ui.components.ConnectionModeSelector
+import com.example.ui.components.GlassCard
 import com.example.ui.components.GradientPrimaryButton
-import com.example.ui.theme.ElectricBlue
-import com.example.ui.theme.RoyalPurple
+import com.example.ui.theme.LocalDroidCamTokens
 import com.example.ui.theme.StatusAmber
+import com.example.ui.theme.StatusCoral
 import com.example.ui.theme.StatusEmerald
 
 @Composable
@@ -133,8 +134,12 @@ fun ConnectScreen(
                     onConnectedNavigateStudio()
                 },
                 onConnectManual = { host, port, token ->
-                    viewModel.connectManual(host, port, token)
-                    onConnectedNavigateStudio()
+                    if (viewModel.connectManual(host, port, token)) {
+                        onConnectedNavigateStudio()
+                        true
+                    } else {
+                        false
+                    }
                 }
             )
 
@@ -171,35 +176,43 @@ private fun WifiConnectTab(
     onRefreshScan: () -> Unit,
     onOpenQrScanner: () -> Unit,
     onConnectPc: (com.example.connection.DiscoveredPc) -> Unit,
-    onConnectManual: (String, Int, String) -> Unit
+    onConnectManual: (String, Int, String) -> Boolean
 ) {
-    var manualIp by remember { mutableStateOf(pairedDevices.firstOrNull()?.hostIp ?: "") }
+    val tokens = LocalDroidCamTokens.current
+    var manualIp by remember { mutableStateOf("") }
     var manualPort by remember { mutableStateOf(ProtocolConstants.DEFAULT_WS_PORT.toString()) }
-    var manualToken by remember { mutableStateOf(pairedDevices.firstOrNull()?.pairingToken ?: "") }
+    var manualToken by remember { mutableStateOf("") }
+    var inputError by remember { mutableStateOf<String?>(null) }
 
-    // QR Pair Hero Card
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        border = BorderStroke(1.dp, ElectricBlue.copy(alpha = 0.4f))
+    LaunchedEffect(pairedDevices) {
+        val recent = pairedDevices.firstOrNull()
+        if (recent != null && manualIp.isBlank()) {
+            manualIp = recent.hostIp
+            if (manualToken.isBlank()) manualToken = recent.pairingToken
+        }
+    }
+
+    GlassCard(
+        cornerRadius = 20.dp,
+        elevated = true,
+        accentBorder = tokens.accentStart
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = ElectricBlue.copy(alpha = 0.16f),
-                modifier = Modifier.size(52.dp)
+            Box(
+                modifier = Modifier
+                    .size(50.dp)
+                    .background(tokens.accentStart.copy(alpha = 0.15f), RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.QrCodeScanner,
                     contentDescription = null,
-                    tint = ElectricBlue,
-                    modifier = Modifier.padding(12.dp)
+                    tint = tokens.accentStart,
+                    modifier = Modifier.size(26.dp)
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -212,6 +225,7 @@ private fun WifiConnectTab(
             }
             Button(
                 onClick = onOpenQrScanner,
+                shape = CircleShape,
                 modifier = Modifier.testTag("scan_qr_button")
             ) {
                 Text("Scan")
@@ -219,7 +233,6 @@ private fun WifiConnectTab(
         }
     }
 
-    // Local IP & Auto-Discovery Header
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -230,7 +243,7 @@ private fun WifiConnectTab(
             Text(
                 text = "Phone Wi-Fi IP: $localIp",
                 style = MaterialTheme.typography.labelMedium,
-                color = ElectricBlue
+                color = tokens.accentStart
             )
         }
         IconButton(onClick = onRefreshScan, modifier = Modifier.testTag("refresh_wifi_scan")) {
@@ -243,15 +256,9 @@ private fun WifiConnectTab(
     }
 
     if (discoveredPcs.isEmpty()) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-        ) {
+        GlassCard(cornerRadius = 18.dp, contentPadding = PaddingValues(18.dp)) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(18.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -271,16 +278,13 @@ private fun WifiConnectTab(
         }
     } else {
         discoveredPcs.forEach { pc ->
-            Card(
-                onClick = { onConnectPc(pc) },
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                border = BorderStroke(1.dp, StatusEmerald.copy(alpha = 0.45f))
+            GlassCard(
+                cornerRadius = 16.dp,
+                accentBorder = StatusEmerald,
+                onClick = { onConnectPc(pc) }
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -301,25 +305,22 @@ private fun WifiConnectTab(
         }
     }
 
-    // Manual IP Connection Card
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-    ) {
+    GlassCard(cornerRadius = 20.dp, elevated = true) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("Manual IP Connection", style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = manualIp,
-                    onValueChange = { manualIp = it },
+                    onValueChange = {
+                        manualIp = it
+                        inputError = null
+                    },
                     label = { Text("PC IP Address") },
                     placeholder = { Text("192.168.1.100") },
+                    shape = RoundedCornerShape(14.dp),
                     singleLine = true,
                     modifier = Modifier
                         .weight(2f)
@@ -327,9 +328,13 @@ private fun WifiConnectTab(
                 )
                 OutlinedTextField(
                     value = manualPort,
-                    onValueChange = { manualPort = it.filter(Char::isDigit) },
+                    onValueChange = {
+                        manualPort = it.filter(Char::isDigit).take(5)
+                        inputError = null
+                    },
                     label = { Text("Port") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(14.dp),
                     singleLine = true,
                     modifier = Modifier
                         .weight(1f)
@@ -340,18 +345,31 @@ private fun WifiConnectTab(
                 value = manualToken,
                 onValueChange = { manualToken = it },
                 label = { Text("Pairing Token (Optional if open LAN)") },
+                shape = RoundedCornerShape(14.dp),
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("manual_token_input")
             )
+            if (inputError != null) {
+                Text(
+                    text = inputError.orEmpty(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = StatusCoral
+                )
+            }
             GradientPrimaryButton(
                 text = "Connect via Wi-Fi",
                 icon = Icons.Rounded.Link,
                 isActiveStreaming = false,
                 onClick = {
-                    val port = manualPort.toIntOrNull() ?: ProtocolConstants.DEFAULT_WS_PORT
-                    onConnectManual(manualIp, port, manualToken)
+                    val cleanIp = manualIp.trim()
+                    val port = manualPort.toIntOrNull()
+                    when {
+                        cleanIp.isBlank() -> inputError = "Enter a valid PC IP address"
+                        port == null || port !in 1..65535 -> inputError = "Port must be between 1 and 65535"
+                        else -> onConnectManual(cleanIp, port, manualToken)
+                    }
                 },
                 modifier = Modifier.fillMaxWidth(),
                 testTag = "manual_wifi_connect_button"
@@ -368,9 +386,10 @@ private fun UsbConnectTab(
 ) {
     val context = LocalContext.current
 
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    GlassCard(
+        cornerRadius = 20.dp,
+        elevated = true,
+        contentPadding = PaddingValues(0.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Image(
@@ -379,7 +398,7 @@ private fun UsbConnectTab(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(160.dp)
+                    .height(155.dp)
                     .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
             )
             Column(
@@ -447,14 +466,8 @@ private fun UsbConnectTab(
         }
     }
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+    GlassCard(cornerRadius = 18.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("USB Debugging Quick Setup", style = MaterialTheme.typography.titleMedium)
             Text("1. Open Android Settings → About phone → tap Build number 7 times.", style = MaterialTheme.typography.bodyMedium)
             Text("2. Go to System → Developer options → enable USB debugging.", style = MaterialTheme.typography.bodyMedium)
@@ -503,6 +516,7 @@ private fun BluetoothConnectTab(
     onSwitchToWifi: () -> Unit,
     onSwitchToUsb: () -> Unit
 ) {
+    val tokens = LocalDroidCamTokens.current
     val btPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { granted ->
@@ -524,23 +538,20 @@ private fun BluetoothConnectTab(
         }
     }
 
-    // Bandwidth Advisory Banner
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = RoyalPurple.copy(alpha = 0.14f),
-        border = BorderStroke(1.dp, RoyalPurple.copy(alpha = 0.45f))
+    GlassCard(
+        cornerRadius = 18.dp,
+        elevated = true,
+        accentBorder = tokens.accentEnd
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Rounded.Bluetooth, contentDescription = null, tint = RoyalPurple)
+                Icon(Icons.Rounded.Bluetooth, contentDescription = null, tint = tokens.accentEnd)
                 Text("Discovery & Remote Control Mode", style = MaterialTheme.typography.titleMedium)
             }
             Text(
@@ -580,15 +591,9 @@ private fun BluetoothConnectTab(
     }
 
     if (connectedPeer != null) {
-        Card(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            border = BorderStroke(1.dp, StatusEmerald.copy(alpha = 0.5f))
-        ) {
+        GlassCard(cornerRadius = 18.dp, accentBorder = StatusEmerald) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
@@ -626,29 +631,36 @@ private fun BluetoothConnectTab(
         }
     }
 
-    btPeers.forEach { peer ->
-        Card(
-            onClick = { onConnectPeer(peer.address) },
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+    if (btPeers.isEmpty() && connectedPeer == null) {
+        GlassCard(cornerRadius = 16.dp) {
+            Text(
+                text = "Tap Scan to inspect paired Windows PCs or discover nearby Bluetooth devices.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    } else {
+        btPeers.forEach { peer ->
+            GlassCard(
+                cornerRadius = 16.dp,
+                onClick = { onConnectPeer(peer.address) }
             ) {
-                Column {
-                    Text(peer.name, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = "${peer.address} • ${if (peer.isBonded) "Paired" else "Nearby"}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                FilledTonalButton(onClick = { onConnectPeer(peer.address) }) {
-                    Text(if (peer.isConnected) "Active" else "Connect")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(peer.name, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = "${peer.address} • ${if (peer.isBonded) "Paired" else "Nearby"}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    FilledTonalButton(onClick = { onConnectPeer(peer.address) }) {
+                        Text(if (peer.isConnected) "Active" else "Connect")
+                    }
                 }
             }
         }

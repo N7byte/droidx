@@ -52,7 +52,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.protocol.QrPairingPayload
-import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.LocalDroidCamTokens
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
@@ -66,6 +66,7 @@ fun QrScannerScreen(
 ) {
     BackHandler(onBack = onBack)
 
+    val tokens = LocalDroidCamTokens.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -77,6 +78,7 @@ fun QrScannerScreen(
     }
     var scanError by remember { mutableStateOf<String?>(null) }
     var alreadyHandled by remember { mutableStateOf(false) }
+    var cameraProviderRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -89,6 +91,7 @@ fun QrScannerScreen(
 
     DisposableEffect(Unit) {
         onDispose {
+            runCatching { cameraProviderRef?.unbindAll() }
             runCatching { barcodeScanner.close() }
             analyzerExecutor.shutdown()
         }
@@ -105,44 +108,45 @@ fun QrScannerScreen(
                     val pv = PreviewView(ctx)
                     val future = ProcessCameraProvider.getInstance(ctx)
                     future.addListener({
-                        val provider = future.get()
-                        val preview = Preview.Builder().build().also {
-                            it.surfaceProvider = pv.surfaceProvider
-                        }
-                        val analysis = ImageAnalysis.Builder()
-                            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                            .build()
-                            .also { uc ->
-                                uc.setAnalyzer(analyzerExecutor) { imageProxy ->
-                                    val mediaImg = imageProxy.image
-                                    if (mediaImg == null || alreadyHandled) {
-                                        imageProxy.close()
-                                        return@setAnalyzer
-                                    }
-                                    val inputImg = InputImage.fromMediaImage(
-                                        mediaImg,
-                                        imageProxy.imageInfo.rotationDegrees
-                                    )
-                                    barcodeScanner.process(inputImg)
-                                        .addOnSuccessListener { barcodes ->
-                                            for (bc in barcodes) {
-                                                val raw = bc.rawValue ?: continue
-                                                val parsed = QrPairingPayload.parse(raw)
-                                                if (parsed != null && !alreadyHandled) {
-                                                    alreadyHandled = true
-                                                    onQrScanned(parsed)
-                                                    break
-                                                } else if (!alreadyHandled) {
-                                                    scanError = "Not a DroidCamX pairing QR code"
+                        runCatching {
+                            val provider = future.get()
+                            cameraProviderRef = provider
+                            val preview = Preview.Builder().build().also {
+                                it.surfaceProvider = pv.surfaceProvider
+                            }
+                            val analysis = ImageAnalysis.Builder()
+                                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                                .build()
+                                .also { uc ->
+                                    uc.setAnalyzer(analyzerExecutor) { imageProxy ->
+                                        val mediaImg = imageProxy.image
+                                        if (mediaImg == null || alreadyHandled) {
+                                            imageProxy.close()
+                                            return@setAnalyzer
+                                        }
+                                        val inputImg = InputImage.fromMediaImage(
+                                            mediaImg,
+                                            imageProxy.imageInfo.rotationDegrees
+                                        )
+                                        barcodeScanner.process(inputImg)
+                                            .addOnSuccessListener { barcodes ->
+                                                for (bc in barcodes) {
+                                                    val raw = bc.rawValue ?: continue
+                                                    val parsed = QrPairingPayload.parse(raw)
+                                                    if (parsed != null && !alreadyHandled) {
+                                                        alreadyHandled = true
+                                                        onQrScanned(parsed)
+                                                        break
+                                                    } else if (!alreadyHandled) {
+                                                        scanError = "Not a DroidCamX pairing QR code"
+                                                    }
                                                 }
                                             }
-                                        }
-                                        .addOnCompleteListener {
-                                            imageProxy.close()
-                                        }
+                                            .addOnCompleteListener {
+                                                imageProxy.close()
+                                            }
+                                    }
                                 }
-                            }
-                        runCatching {
                             provider.unbindAll()
                             provider.bindToLifecycle(
                                 lifecycleOwner,
@@ -164,9 +168,18 @@ fun QrScannerScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, tint = ElectricBlue, modifier = Modifier.size(52.dp))
+                Icon(
+                    Icons.Rounded.QrCodeScanner,
+                    contentDescription = null,
+                    tint = tokens.accentStart,
+                    modifier = Modifier.size(52.dp)
+                )
                 Spacer(Modifier.height(12.dp))
-                Text("Camera permission needed to scan QR code", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Camera permission needed to scan QR code",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium
+                )
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }) {
                     Text("Grant Camera Access")
@@ -174,7 +187,6 @@ fun QrScannerScreen(
             }
         }
 
-        // Top Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -184,7 +196,7 @@ fun QrScannerScreen(
             IconButton(
                 onClick = onBack,
                 colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = Color.Black.copy(alpha = 0.6f),
+                    containerColor = tokens.hudFill,
                     contentColor = Color.White
                 ),
                 modifier = Modifier.testTag("qr_back_button")
@@ -193,21 +205,20 @@ fun QrScannerScreen(
             }
         }
 
-        // Viewfinder reticle
         Box(
             modifier = Modifier
                 .size(240.dp)
                 .align(Alignment.Center)
-                .border(BorderStroke(2.5.dp, ElectricBlue), RoundedCornerShape(24.dp))
+                .border(BorderStroke(2.5.dp, tokens.accentStart), RoundedCornerShape(24.dp))
         )
 
-        // Bottom Helper Pill
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(24.dp),
             shape = RoundedCornerShape(16.dp),
-            color = Color.Black.copy(alpha = 0.72f)
+            color = tokens.hudFill,
+            border = BorderStroke(1.dp, tokens.hudBorder)
         ) {
             Text(
                 text = scanError ?: "Point camera at the QR code in DroidCamX Desktop",

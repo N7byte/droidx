@@ -2,11 +2,10 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,8 +21,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +38,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.ui.theme.ElectricBlue
+import com.example.ui.components.GlassCard
+import com.example.ui.theme.LocalDroidCamTokens
 import com.example.ui.theme.StatusEmerald
 
 private data class FaqItem(
@@ -56,6 +54,7 @@ fun GuideScreen(
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onDone)
+    val tokens = LocalDroidCamTokens.current
 
     val faqs = remember {
         listOf(
@@ -101,9 +100,10 @@ fun GuideScreen(
             )
         }
 
-        Card(
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        GlassCard(
+            cornerRadius = 22.dp,
+            elevated = true,
+            contentPadding = PaddingValues(0.dp)
         ) {
             Column {
                 Image(
@@ -112,7 +112,7 @@ fun GuideScreen(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(190.dp)
+                        .height(185.dp)
                         .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                 )
                 Column(
@@ -131,16 +131,12 @@ fun GuideScreen(
 
         faqs.forEach { item ->
             var expanded by remember { mutableStateOf(false) }
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
-                modifier = Modifier.clickable { expanded = !expanded }
+            GlassCard(
+                cornerRadius = 16.dp,
+                onClick = { expanded = !expanded }
             ) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
@@ -156,7 +152,7 @@ fun GuideScreen(
                         Icon(
                             imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                             contentDescription = if (expanded) "Collapse" else "Expand",
-                            tint = ElectricBlue
+                            tint = tokens.accentStart
                         )
                     }
                     AnimatedVisibility(visible = expanded) {

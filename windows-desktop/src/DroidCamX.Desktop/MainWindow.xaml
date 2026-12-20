@@ -23,9 +23,9 @@
             <!-- Top Header Bar -->
             <Border Grid.Row="0" Background="{StaticResource BgCard}" CornerRadius="16" Padding="16,12" Margin="0,0,0,14">
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Left">
+                    <StackPanel DockPanel.Dock="Left" MaxWidth="460">
                         <TextBlock Text="{Binding ConnectedDeviceName}" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}"/>
-                        <TextBlock Text="{Binding ConnectionStatus}" FontSize="13" Foreground="{StaticResource TextSecondary}" Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding ConnectionStatus}" FontSize="12.5" Foreground="{StaticResource TextSecondary}" Margin="0,2,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Background="#1E3A8A" CornerRadius="10" Padding="10,5" Margin="0,0,8,0">
@@ -80,12 +80,17 @@
                 <Border Background="{StaticResource BgCard}" CornerRadius="18" Padding="16" Margin="0,0,0,14">
                     <StackPanel>
                         <TextBlock Text="Scan with DroidCamX Android" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="Network Adapter (must match phone Wi-Fi)" FontSize="11.5"
+                                   Foreground="{StaticResource TextSecondary}" Margin="0,8,0,4"/>
+                        <ComboBox ItemsSource="{Binding AvailableEndpoints}"
+                                  SelectedItem="{Binding SelectedEndpoint}"
+                                  Margin="0,0,0,8"/>
                         <TextBlock Text="{Binding LocalEndpointInfo}" FontFamily="Consolas" FontSize="11.5"
-                                   Foreground="{StaticResource TextSecondary}" Margin="0,4,0,12"/>
+                                   Foreground="{StaticResource TextSecondary}" Margin="0,0,0,12" TextWrapping="Wrap"/>
                         <Border Background="White" CornerRadius="12" Padding="10" HorizontalAlignment="Center">
                             <Image Source="{Binding QrCodeBitmap}" Width="190" Height="190"/>
                         </Border>
-                        <Button Content="Rotate Pairing Token &amp; QR" Click="OnRegenerateQrClick" Margin="0,12,0,0" Padding="10,8"/>
+                        <Button Content="Refresh IP &amp; Rotate QR" Click="OnRegenerateQrClick" Margin="0,12,0,0" Padding="10,8"/>
                     </StackPanel>
                 </Border>
 
@@ -94,7 +99,7 @@
                     <StackPanel>
                         <TextBlock Text="Webcam Output Settings" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
                         <TextBlock Text="Virtual Camera Resolution" FontSize="12" Foreground="{StaticResource TextSecondary}"/>
-                        <ComboBox SelectedItem="{Binding SelectedResolution}" Margin="0,4,0,10">
+                        <ComboBox SelectedValue="{Binding SelectedResolution}" SelectedValuePath="Content" Margin="0,4,0,10">
                             <ComboBoxItem Content="720p (1280x720)"/>
                             <ComboBoxItem Content="1080p (1920x1080)"/>
                             <ComboBoxItem Content="1440p (2560x1440)"/>

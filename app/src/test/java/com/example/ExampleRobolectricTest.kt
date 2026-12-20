@@ -63,6 +63,12 @@ class ExampleRobolectricTest {
         assertEquals("secret_token_abc123", parsed.token)
         assertEquals("Studio-Desktop", parsed.pcName)
         assertNull(QrPairingPayload.parse("https://invalid.example.com"))
+
+        val mixedCase = QrPairingPayload.parse("DroidCamX://PAIR?host=%20192.168.1.99%20&port=47471&token=%20tok123%20&name=MyPC")
+        assertNotNull(mixedCase)
+        assertEquals("192.168.1.99", mixedCase!!.host)
+        assertEquals("tok123", mixedCase.token)
+        assertEquals("MyPC", mixedCase.pcName)
     }
 
     @Test

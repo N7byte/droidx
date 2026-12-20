@@ -56,6 +56,7 @@ import com.example.ui.theme.LocalDroidCamTokens
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 @OptIn(ExperimentalGetImage::class)
 @Composable
@@ -77,7 +78,8 @@ fun QrScannerScreen(
         )
     }
     var scanError by remember { mutableStateOf<String?>(null) }
-    var alreadyHandled by remember { mutableStateOf(false) }
+    val alreadyHandled = remember { AtomicBoolean(false) }
+    val isDisposed = remember { AtomicBoolean(false) }
     var cameraProviderRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
 
     val launcher = rememberLauncherForActivityResult(
@@ -91,6 +93,7 @@ fun QrScannerScreen(
 
     DisposableEffect(Unit) {
         onDispose {
+            isDisposed.set(true)
             runCatching { cameraProviderRef?.unbindAll() }
             runCatching { barcodeScanner.close() }
             analyzerExecutor.shutdown()
@@ -120,7 +123,7 @@ fun QrScannerScreen(
                                 .also { uc ->
                                     uc.setAnalyzer(analyzerExecutor) { imageProxy ->
                                         val mediaImg = imageProxy.image
-                                        if (mediaImg == null || alreadyHandled) {
+                                        if (mediaImg == null || alreadyHandled.get() || isDisposed.get()) {
                                             imageProxy.close()
                                             return@setAnalyzer
                                         }
@@ -130,14 +133,17 @@ fun QrScannerScreen(
                                         )
                                         barcodeScanner.process(inputImg)
                                             .addOnSuccessListener { barcodes ->
+                                                if (isDisposed.get() || alreadyHandled.get()) return@addOnSuccessListener
                                                 for (bc in barcodes) {
                                                     val raw = bc.rawValue ?: continue
                                                     val parsed = QrPairingPayload.parse(raw)
-                                                    if (parsed != null && !alreadyHandled) {
-                                                        alreadyHandled = true
-                                                        onQrScanned(parsed)
+                                                    if (parsed != null) {
+                                                        if (alreadyHandled.compareAndSet(false, true)) {
+                                                            scanError = null
+                                                            onQrScanned(parsed)
+                                                        }
                                                         break
-                                                    } else if (!alreadyHandled) {
+                                                    } else if (!alreadyHandled.get()) {
                                                         scanError = "Not a DroidCamX pairing QR code"
                                                     }
                                                 }

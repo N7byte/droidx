@@ -44,6 +44,20 @@ jobs:
             Select-Object -First 1 |
             ForEach-Object { Copy-Item $_.FullName dist/ }
 
+      - name: Bundle Android ADB platform-tools (optional)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $zip = "$env:TEMP\platform-tools.zip"
+          $out = "$env:TEMP\platform-tools-extract"
+          Invoke-WebRequest -Uri "https://dl.google.com/android/repository/platform-tools-latest-windows.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $out -Force
+          New-Item -ItemType Directory -Force -Path dist/adb | Out-Null
+          foreach ($f in @("adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll")) {
+            $src = Join-Path $out "platform-tools\$f"
+            if (Test-Path $src) { Copy-Item $src dist/adb/ -Force }
+          }
+
       - name: Upload build
         uses: actions/upload-artifact@v4
         with:

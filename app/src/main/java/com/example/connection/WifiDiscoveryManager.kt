@@ -55,6 +55,9 @@ class WifiDiscoveryManager(
     private var multicastLock: WifiManager.MulticastLock? = null
     private var udpJob: Job? = null
     private var udpSocket: DatagramSocket? = null
+    private val resolveLock = Any()
+    private val pendingResolves = ArrayDeque<NsdServiceInfo>()
+    private var isResolvingService = false
 
     fun refreshLocalIp() {
         _localIpAddress.value = resolveLocalIpv4()
@@ -74,6 +77,10 @@ class WifiDiscoveryManager(
 
     fun stopDiscovery() {
         _isScanning.value = false
+        synchronized(resolveLock) {
+            pendingResolves.clear()
+            isResolvingService = false
+        }
         stopMdnsDiscovery()
         udpJob?.cancel()
         udpJob = null
@@ -113,7 +120,7 @@ class WifiDiscoveryManager(
 
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
                 if (serviceInfo.serviceType.contains("droidcamx", ignoreCase = true)) {
-                    resolveNsdService(manager, serviceInfo)
+                    enqueueNsdResolve(manager, serviceInfo)
                 }
             }
 
@@ -123,12 +130,25 @@ class WifiDiscoveryManager(
                 }
             }
 
-            override fun onDiscoveryStopped(serviceType: String) {}
-            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-                Log.w(TAG, "mDNS start failed: $errorCode")
+            override fun onDiscoveryStopped(serviceType: String) {
+                if (discoveryListener === this) {
+                    discoveryListener = null
+                }
             }
 
-            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                Log.w(TAG, "mDNS start failed: $errorCode")
+                if (discoveryListener === this) {
+                    discoveryListener = null
+                }
+                runCatching { manager.stopServiceDiscovery(this) }
+            }
+
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
+                if (discoveryListener === this) {
+                    discoveryListener = null
+                }
+            }
         }
         discoveryListener = listener
         runCatching {
@@ -139,31 +159,62 @@ class WifiDiscoveryManager(
             )
         }.onFailure {
             Log.w(TAG, "discoverServices failed", it)
+            discoveryListener = null
+        }
+    }
+
+    private fun enqueueNsdResolve(manager: NsdManager, info: NsdServiceInfo) {
+        val shouldStart = synchronized(resolveLock) {
+            pendingResolves.addLast(info)
+            if (isResolvingService) {
+                false
+            } else {
+                isResolvingService = true
+                true
+            }
+        }
+        if (shouldStart) {
+            resolveNextQueuedService(manager)
         }
     }
 
     @Suppress("DEPRECATION")
-    private fun resolveNsdService(manager: NsdManager, info: NsdServiceInfo) {
+    private fun resolveNextQueuedService(manager: NsdManager) {
+        val next = synchronized(resolveLock) {
+            if (pendingResolves.isEmpty()) {
+                isResolvingService = false
+                return
+            }
+            pendingResolves.removeFirst()
+        }
+
         runCatching {
-            manager.resolveService(info, object : NsdManager.ResolveListener {
+            manager.resolveService(next, object : NsdManager.ResolveListener {
                 override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
                     Log.w(TAG, "mDNS resolve failed: $errorCode")
+                    resolveNextQueuedService(manager)
                 }
 
                 override fun onServiceResolved(resolved: NsdServiceInfo) {
-                    val host = resolved.host?.hostAddress ?: return
+                    val host = resolved.host?.hostAddress
                     val port = resolved.port.takeIf { it > 0 } ?: ProtocolConstants.DEFAULT_WS_PORT
-                    upsertDiscoveredPc(
-                        DiscoveredPc(
-                            id = "$host:$port",
-                            name = resolved.serviceName,
-                            hostIp = host,
-                            port = port,
-                            source = "mDNS"
+                    if (!host.isNullOrBlank()) {
+                        upsertDiscoveredPc(
+                            DiscoveredPc(
+                                id = "$host:$port",
+                                name = resolved.serviceName,
+                                hostIp = host,
+                                port = port,
+                                source = "mDNS"
+                            )
                         )
-                    )
+                    }
+                    resolveNextQueuedService(manager)
                 }
             })
+        }.onFailure {
+            Log.w(TAG, "resolveService threw", it)
+            resolveNextQueuedService(manager)
         }
     }
 
@@ -185,7 +236,7 @@ class WifiDiscoveryManager(
                 }
                 udpSocket = socket
 
-                // Also send an active probe packet so Windows responds immediately
+                // Send active probe packets immediately to global & subnet broadcasts
                 sendDiscoveryProbe(socket)
 
                 val buffer = ByteArray(2048)
@@ -200,7 +251,7 @@ class WifiDiscoveryManager(
                         }.getOrNull()
                         if (beacon != null && beacon.magic == "DROIDCAMX_PC") {
                             val ip = beacon.hostIp.ifBlank { packet.address.hostAddress.orEmpty() }
-                            if (ip.isNotBlank()) {
+                            if (ip.isNotBlank() && ip != "127.0.0.1") {
                                 upsertDiscoveredPc(
                                     DiscoveredPc(
                                         id = "$ip:${beacon.wsPort}",
@@ -216,7 +267,7 @@ class WifiDiscoveryManager(
                         }
                     } catch (_: java.net.SocketTimeoutException) {
                         probeTick++
-                        if (probeTick % 3 == 0) {
+                        if (probeTick % 2 == 0) {
                             sendDiscoveryProbe(socket)
                         }
                         pruneStaleEntries()
@@ -230,18 +281,57 @@ class WifiDiscoveryManager(
     }
 
     private fun sendDiscoveryProbe(socket: DatagramSocket) {
-        runCatching {
-            val probeBytes = """{"magic":"DROIDCAMX_PROBE","v":1}""".toByteArray(Charsets.UTF_8)
-            val broadcastAddr = InetAddress.getByName("255.255.255.255")
-            socket.send(
-                DatagramPacket(
-                    probeBytes,
-                    probeBytes.size,
-                    broadcastAddr,
-                    ProtocolConstants.UDP_DISCOVERY_PORT
+        val probeBytes = """{"magic":"DROIDCAMX_PROBE","v":1}""".toByteArray(Charsets.UTF_8)
+        val targets = linkedSetOf("255.255.255.255")
+        targets.addAll(resolveSubnetBroadcastAddresses())
+
+        for (target in targets) {
+            runCatching {
+                val broadcastAddr = InetAddress.getByName(target)
+                socket.send(
+                    DatagramPacket(
+                        probeBytes,
+                        probeBytes.size,
+                        broadcastAddr,
+                        ProtocolConstants.UDP_DISCOVERY_PORT
+                    )
                 )
-            )
+            }
         }
+    }
+
+    private fun resolveSubnetBroadcastAddresses(): List<String> {
+        val results = mutableListOf<String>()
+        runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val network = cm?.activeNetwork
+            val props = cm?.getLinkProperties(network)
+            props?.linkAddresses?.forEach { linkAddr ->
+                val addr = linkAddr.address
+                if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                    val prefix = linkAddr.prefixLength
+                    if (prefix in 1..30) {
+                        computeSubnetBroadcast(addr.address, prefix)?.let { results.add(it) }
+                    }
+                }
+            }
+        }
+        return results
+    }
+
+    private fun computeSubnetBroadcast(ipBytes: ByteArray, prefixLength: Int): String? {
+        if (ipBytes.size != 4 || prefixLength !in 1..30) return null
+        val mask = (-1) shl (32 - prefixLength)
+        val maskBytes = byteArrayOf(
+            ((mask ushr 24) and 0xFF).toByte(),
+            ((mask ushr 16) and 0xFF).toByte(),
+            ((mask ushr 8) and 0xFF).toByte(),
+            (mask and 0xFF).toByte()
+        )
+        val bcast = ByteArray(4) { i ->
+            (ipBytes[i].toInt() or (maskBytes[i].toInt().inv() and 0xFF)).toByte()
+        }
+        return runCatching { InetAddress.getByAddress(bcast).hostAddress }.getOrNull()
     }
 
     private fun pruneStaleEntries() {

@@ -168,8 +168,12 @@ class SignalingClient(
 
             SignalTypes.AUTH_FAIL -> {
                 manualDisconnect = true
-                listener.onDisconnected("Authentication failed — verify pairing token", false)
-                disconnect()
+                val failingWs = webSocket
+                webSocket = null
+                runCatching { failingWs?.close(1000, "Auth failed") }
+                heartbeatJob?.cancel()
+                reconnectJob?.cancel()
+                listener.onDisconnected("Authentication failed — scan the latest QR code from DroidCamX Desktop", false)
             }
 
             SignalTypes.SDP_ANSWER -> {
@@ -279,16 +283,17 @@ class SignalingClient(
         manualDisconnect = true
         reconnectJob?.cancel()
         heartbeatJob?.cancel()
+        val ws = webSocket
+        webSocket = null
         runCatching {
-            webSocket?.send(
+            ws?.send(
                 PairingCrypto.encodeEnvelope(
                     type = SignalTypes.BYE,
                     payloadObj = mapOf("reason" to "user_stopped"),
                     sessionId = sessionId
                 )
             )
-            webSocket?.close(1000, "Stopped")
+            ws?.close(1000, "Stopped")
         }
-        webSocket = null
     }
 }

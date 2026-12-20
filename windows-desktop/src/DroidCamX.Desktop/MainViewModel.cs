@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -39,6 +40,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private ImageSource? _previewBitmap;
     private ImageSource? _qrCodeBitmap;
     private string _localEndpointInfo = "";
+    private NetworkEndpointCandidate? _selectedEndpoint;
+    private bool _suppressEndpointReload;
+
+    public ObservableCollection<NetworkEndpointCandidate> AvailableEndpoints { get; } = new();
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -49,7 +54,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public string VirtualCamStatus { get => _virtualCamStatus; set => SetField(ref _virtualCamStatus, value); }
     public bool IsVirtualCamRunning { get => _isVirtualCamRunning; set => SetField(ref _isVirtualCamRunning, value); }
     public bool IsStreaming { get => _isStreaming; set => SetField(ref _isStreaming, value); }
-    public string SelectedResolution { get => _selectedResolution; set => SetField(ref _selectedResolution, value); }
+    public string SelectedResolution
+    {
+        get => _selectedResolution;
+        set
+        {
+            if (SetField(ref _selectedResolution, value))
+            {
+                _settings.Current.ResolutionLabel = value;
+                _settings.Save(_settings.Current);
+            }
+        }
+    }
     public int SelectedFps { get => _selectedFps; set => SetField(ref _selectedFps, value); }
     public bool LaunchOnStartup
     {
@@ -87,6 +103,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
         }
     }
+    public NetworkEndpointCandidate? SelectedEndpoint
+    {
+        get => _selectedEndpoint;
+        set
+        {
+            if (SetField(ref _selectedEndpoint, value) && value != null && !_suppressEndpointReload)
+            {
+                _discovery.SetPreferredHostIp(value.IpAddress);
+                UpdateEndpointAndQr(value.IpAddress, _signaling.PairingToken);
+                try { _discovery.StartAdvertising(ProtocolConstants.DefaultWsPort); } catch { }
+            }
+        }
+    }
     public ImageSource? PreviewBitmap { get => _previewBitmap; set => SetField(ref _previewBitmap, value); }
     public ImageSource? QrCodeBitmap { get => _qrCodeBitmap; set => SetField(ref _qrCodeBitmap, value); }
     public string LocalEndpointInfo { get => _localEndpointInfo; set => SetField(ref _localEndpointInfo, value); }
@@ -103,39 +132,66 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         StartServers();
     }
 
+    private static void RunOnUi(Action action)
+    {
+        var app = System.Windows.Application.Current;
+        if (app?.Dispatcher == null) return;
+        if (app.Dispatcher.CheckAccess()) action();
+        else app.Dispatcher.BeginInvoke(action);
+    }
+
     private void WireServices()
     {
         _signaling.ClientAuthenticated += (_, deviceName) =>
         {
-            System.Windows.Application.Current.Dispatcher.Invoke(() =>
+            RunOnUi(() =>
             {
                 ConnectedDeviceName = deviceName;
                 ConnectionMode = "Wi-Fi (WebRTC)";
-                ConnectionStatus = "Authenticated • Negotiating stream";
+                ConnectionStatus = "Authenticated • Negotiating video stream…";
             });
         };
 
         _signaling.SdpOfferReceived += async offer =>
         {
-            var answer = await _webRtc.HandleRemoteOfferAsync(offer);
-            await _signaling.SendSdpAnswerAsync(answer);
+            try
+            {
+                var answer = await _webRtc.HandleRemoteOfferAsync(offer);
+                await _signaling.SendSdpAnswerAsync(answer);
+                RunOnUi(() => ConnectionStatus = "WebRTC answer sent • Connecting video…");
+            }
+            catch (Exception ex)
+            {
+                RunOnUi(() =>
+                {
+                    IsStreaming = false;
+                    ConnectionStatus = $"WebRTC error: {ex.Message}";
+                });
+            }
         };
 
         _signaling.IceCandidateReceived += ice => _webRtc.AddRemoteIceCandidate(ice);
-        _webRtc.LocalIceCandidateGenerated += async ice => await _signaling.SendIceCandidateAsync(ice);
+        _webRtc.LocalIceCandidateGenerated += async ice =>
+        {
+            try
+            {
+                await _signaling.SendIceCandidateAsync(ice);
+            }
+            catch { /* socket closing */ }
+        };
 
         _webRtc.PeerConnectionStateChanged += connected =>
         {
-            System.Windows.Application.Current.Dispatcher.Invoke(() =>
+            RunOnUi(() =>
             {
                 IsStreaming = connected;
-                ConnectionStatus = connected ? "Live WebRTC Stream" : "Reconnecting…";
+                ConnectionStatus = connected ? "Live WebRTC Stream" : "WebRTC negotiating / reconnecting…";
             });
         };
 
         _signaling.TelemetryReceived += tel =>
         {
-            System.Windows.Application.Current.Dispatcher.Invoke(() =>
+            RunOnUi(() =>
             {
                 QualityStats = $"{tel.ActualFps} FPS • {tel.BitrateKbps} kbps • {tel.RttMs} ms • Bat {tel.BatteryPercent}% ({tel.BatteryTempCelsius:F0}°C)";
             });
@@ -143,7 +199,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         _signaling.ClientDisconnected += reason =>
         {
-            System.Windows.Application.Current.Dispatcher.Invoke(() =>
+            RunOnUi(() =>
             {
                 IsStreaming = false;
                 ConnectionStatus = $"Disconnected: {reason}";
@@ -153,32 +209,36 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         _webRtc.VideoFrameDecoded += (_, frame) =>
         {
-            if (_virtualCamera.IsRunning)
+            try
             {
-                _virtualCamera.PushBgraFrame(frame.Width, frame.Height, frame.BgraPixels);
+                if (_virtualCamera.IsRunning)
+                {
+                    _virtualCamera.PushBgraFrame(frame.Width, frame.Height, frame.BgraPixels);
+                }
+                UpdatePreviewBgra(frame.Width, frame.Height, frame.BgraPixels);
             }
-            UpdatePreviewBgra(frame.Width, frame.Height, frame.BgraPixels);
+            catch { /* ignore malformed frame */ }
         };
 
         _usb.ConnectionChanged += (ok, msg) =>
         {
-            System.Windows.Application.Current.Dispatcher.Invoke(() =>
+            RunOnUi(() =>
             {
                 IsStreaming = ok;
                 ConnectionMode = "USB (ADB Tunnel)";
                 ConnectionStatus = msg;
-                if (ok) ConnectedDeviceName = "Android Phone (USB)";
+                if (ok && ConnectedDeviceName.StartsWith("Waiting", StringComparison.Ordinal))
+                {
+                    ConnectedDeviceName = "Android Phone (USB)";
+                }
             });
         };
 
-        _usb.JpegFrameReceived += jpeg =>
-        {
-            DecodeAndDispatchJpeg(jpeg);
-        };
+        _usb.JpegFrameReceived += DecodeAndDispatchJpeg;
 
         _usb.TelemetryReceived += tel =>
         {
-            System.Windows.Application.Current.Dispatcher.Invoke(() =>
+            RunOnUi(() =>
             {
                 QualityStats = $"{tel.ActualFps} FPS • USB ADB • Bat {tel.BatteryPercent}%";
             });
@@ -186,7 +246,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         _bluetooth.PeerConnected += name =>
         {
-            System.Windows.Application.Current.Dispatcher.Invoke(() =>
+            RunOnUi(() =>
             {
                 ConnectionStatus = $"Bluetooth control paired: {name} (Wi-Fi/USB for video)";
             });
@@ -195,13 +255,43 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void StartServers()
     {
+        RefreshNetworkEndpoints(restartAdvertising: false);
         var ip = _discovery.GetPrimaryLocalIpv4();
-        _signaling.Start(ProtocolConstants.DefaultWsPort);
-        _discovery.StartAdvertising(ProtocolConstants.DefaultWsPort);
-        _bluetooth.StartServer(ip, ProtocolConstants.DefaultWsPort, _signaling.PairingToken);
+        var notices = new List<string>();
 
-        LocalEndpointInfo = $"IP: {ip}:{ProtocolConstants.DefaultWsPort}  •  Token: {_signaling.PairingToken[..8]}…";
-        GenerateQrCode(ip, ProtocolConstants.DefaultWsPort, _signaling.PairingToken);
+        try
+        {
+            _signaling.Start(ProtocolConstants.DefaultWsPort);
+        }
+        catch (Exception ex)
+        {
+            notices.Add($"Signaling port {ProtocolConstants.DefaultWsPort} error: {ex.Message}");
+        }
+
+        try
+        {
+            _discovery.StartAdvertising(ProtocolConstants.DefaultWsPort);
+            if (!string.IsNullOrWhiteSpace(_discovery.LastError))
+            {
+                notices.Add(_discovery.LastError);
+            }
+        }
+        catch (Exception ex)
+        {
+            notices.Add($"LAN discovery notice: {ex.Message}");
+        }
+
+        try
+        {
+            _bluetooth.StartServer(ip, ProtocolConstants.DefaultWsPort, _signaling.PairingToken);
+        }
+        catch { /* Bluetooth adapter optional */ }
+
+        UpdateEndpointAndQr(ip, _signaling.PairingToken);
+
+        ConnectionStatus = notices.Count == 0
+            ? $"Ready • Listening on {ip}:{ProtocolConstants.DefaultWsPort} (allow in Windows Firewall if prompted)"
+            : string.Join(" | ", notices);
 
         if (_settings.Current.AutoStartVirtualCamera)
         {
@@ -209,11 +299,53 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public void RefreshNetworkEndpoints(bool restartAdvertising = true)
+    {
+        var previousIp = _selectedEndpoint?.IpAddress;
+        var endpoints = _discovery.GetCandidateEndpoints();
+
+        _suppressEndpointReload = true;
+        try
+        {
+            AvailableEndpoints.Clear();
+            foreach (var ep in endpoints)
+            {
+                AvailableEndpoints.Add(ep);
+            }
+
+            var pick = endpoints.FirstOrDefault(e => e.IpAddress == previousIp)
+                ?? endpoints.FirstOrDefault();
+            _selectedEndpoint = pick;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedEndpoint)));
+            if (pick != null)
+            {
+                _discovery.SetPreferredHostIp(pick.IpAddress);
+            }
+        }
+        finally
+        {
+            _suppressEndpointReload = false;
+        }
+
+        if (restartAdvertising)
+        {
+            try { _discovery.StartAdvertising(ProtocolConstants.DefaultWsPort); } catch { }
+            UpdateEndpointAndQr(_discovery.GetPrimaryLocalIpv4(), _signaling.PairingToken);
+        }
+    }
+
     public void RegenerateQr()
     {
+        RefreshNetworkEndpoints(restartAdvertising: true);
         var token = _signaling.RotatePairingToken();
         var ip = _discovery.GetPrimaryLocalIpv4();
-        LocalEndpointInfo = $"IP: {ip}:{ProtocolConstants.DefaultWsPort}  •  Token: {token[..8]}…";
+        UpdateEndpointAndQr(ip, token);
+    }
+
+    private void UpdateEndpointAndQr(string ip, string token)
+    {
+        var tokenPreview = token.Length >= 8 ? token[..8] : token;
+        LocalEndpointInfo = $"ws://{ip}:{ProtocolConstants.DefaultWsPort}  •  Token: {tokenPreview}…";
         GenerateQrCode(ip, ProtocolConstants.DefaultWsPort, token);
     }
 
@@ -264,13 +396,38 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public async Task ConnectUsbAsync()
     {
+        ConnectionMode = "USB (ADB Tunnel)";
+        ConnectionStatus = "Checking USB devices via ADB…";
+
         var devices = await _usb.ListDevicesAsync();
-        if (devices.Count == 0)
+        if (!string.IsNullOrWhiteSpace(_usb.LastError))
         {
-            ConnectionStatus = "No ADB device found. Enable USB Debugging on Android.";
+            ConnectedDeviceName = "USB Setup Required";
+            ConnectionStatus = _usb.LastError;
             return;
         }
+
+        if (devices.Count == 0)
+        {
+            ConnectedDeviceName = "No USB phone detected";
+            ConnectionStatus = "Plug in Android via USB, enable USB Debugging, and tap Allow on your phone.";
+            return;
+        }
+
         var first = devices[0];
+        if (first.State == "unauthorized")
+        {
+            ConnectedDeviceName = $"{first.Model} (Unauthorized)";
+            ConnectionStatus = "Unlock your phone and tap 'Allow USB debugging' in the prompt, then click Connect USB again.";
+            return;
+        }
+        if (first.State == "offline")
+        {
+            ConnectedDeviceName = $"{first.Model} (Offline)";
+            ConnectionStatus = "Phone shows offline in ADB. Replug the USB cable and try again.";
+            return;
+        }
+
         ConnectedDeviceName = $"{first.Model} (USB)";
         await _usb.ConnectUsbTunnelAsync(first.Serial);
     }
@@ -292,34 +449,50 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void DecodeAndDispatchJpeg(byte[] jpeg)
     {
-        System.Windows.Application.Current.Dispatcher.BeginInvoke(() =>
+        if (jpeg == null || jpeg.Length == 0) return;
+        RunOnUi(() =>
         {
-            using var ms = new MemoryStream(jpeg);
-            var decoder = BitmapDecoder.Create(ms, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-            var frame = decoder.Frames[0];
-            int w = frame.PixelWidth;
-            int h = frame.PixelHeight;
-            var converted = new FormatConvertedBitmap(frame, PixelFormats.Bgra32, null, 0);
-            int stride = w * 4;
-            byte[] bgra = new byte[stride * h];
-            converted.CopyPixels(bgra, stride, 0);
-            converted.Freeze();
-            PreviewBitmap = converted;
-
-            if (_virtualCamera.IsRunning)
+            try
             {
-                _virtualCamera.PushBgraFrame(w, h, bgra);
+                using var ms = new MemoryStream(jpeg);
+                var decoder = BitmapDecoder.Create(ms, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                if (decoder.Frames.Count == 0) return;
+                var frame = decoder.Frames[0];
+                int w = frame.PixelWidth;
+                int h = frame.PixelHeight;
+                if (w <= 0 || h <= 0) return;
+
+                var converted = new FormatConvertedBitmap(frame, PixelFormats.Bgra32, null, 0);
+                int stride = w * 4;
+                byte[] bgra = new byte[stride * h];
+                converted.CopyPixels(bgra, stride, 0);
+                converted.Freeze();
+                PreviewBitmap = converted;
+
+                if (_virtualCamera.IsRunning)
+                {
+                    _virtualCamera.PushBgraFrame(w, h, bgra);
+                }
             }
+            catch { /* drop corrupt JPEG frame */ }
         });
     }
 
     private void UpdatePreviewBgra(int width, int height, byte[] bgra)
     {
-        System.Windows.Application.Current.Dispatcher.BeginInvoke(() =>
+        if (width <= 0 || height <= 0 || bgra == null) return;
+        int stride = width * 4;
+        if (bgra.Length < stride * height) return;
+
+        RunOnUi(() =>
         {
-            var bmp = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, bgra, width * 4);
-            bmp.Freeze();
-            PreviewBitmap = bmp;
+            try
+            {
+                var bmp = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, bgra, stride);
+                bmp.Freeze();
+                PreviewBitmap = bmp;
+            }
+            catch { /* ignore invalid frame buffer */ }
         });
     }
 

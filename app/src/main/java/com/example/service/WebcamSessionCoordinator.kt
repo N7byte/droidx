@@ -431,7 +431,8 @@ class WebcamSessionCoordinator(private val appContext: Context) {
                     it.copy(
                         connectionState = StreamConnectionState.CONNECTING,
                         connectedPcName = resolvedName,
-                        statusDetail = "Negotiating WebRTC ($preferredCodec)…"
+                        statusDetail = "Negotiating WebRTC ($preferredCodec)…",
+                        banner = null
                     )
                 }
                 val streamCfg = StreamConfigPayload(
@@ -490,11 +491,19 @@ class WebcamSessionCoordinator(private val appContext: Context) {
             }
 
             override fun onDisconnected(reason: String, willRetry: Boolean) {
+                val friendlyHint = when {
+                    reason.contains("Failed to connect", ignoreCase = true) ||
+                        reason.contains("ECONNREFUSED", ignoreCase = true) ||
+                        reason.contains("timeout", ignoreCase = true) ->
+                        "Cannot reach $host:$port. Check same Wi-Fi, Windows Firewall (TCP 47471), and DroidCamX Desktop is open."
+                    else -> reason
+                }
                 if (willRetry) {
                     _session.update {
                         it.copy(
                             connectionState = StreamConnectionState.RECONNECTING,
-                            statusDetail = "Reconnecting ($reason)…"
+                            statusDetail = "Reconnecting ($reason)…",
+                            banner = WebcamUiBanner(friendlyHint, isWarning = true)
                         )
                     }
                     WebcamForegroundService.updateStatus(appContext, "Reconnecting to $pcName…")
@@ -506,7 +515,8 @@ class WebcamSessionCoordinator(private val appContext: Context) {
                         it.copy(
                             connectionState = StreamConnectionState.IDLE,
                             sessionDurationSeconds = 0L,
-                            statusDetail = reason
+                            statusDetail = friendlyHint,
+                            banner = WebcamUiBanner(friendlyHint, isWarning = true)
                         )
                     }
                     WebcamForegroundService.stop(appContext)

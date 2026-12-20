@@ -30,14 +30,24 @@ public sealed class WebRtcReceiverService : IDisposable
     {
         ClosePeer();
 
+        try
+        {
+            _videoEndPoint = new FFmpegVideoEndPoint();
+            _videoEndPoint.RestrictFormats(f => f.Codec == VideoCodecsEnum.H264 || f.Codec == VideoCodecsEnum.VP8);
+        }
+        catch (Exception ex)
+        {
+            ClosePeer();
+            throw new InvalidOperationException(
+                $"Video decoder (FFmpeg) failed to initialize: {ex.Message}. Install FFmpeg DLLs or use USB ADB mode.",
+                ex);
+        }
+
         var config = new RTCConfiguration
         {
             iceServers = new List<RTCIceServer>() // Local LAN / USB zero-cloud by default
         };
         _pc = new RTCPeerConnection(config);
-
-        _videoEndPoint = new FFmpegVideoEndPoint();
-        _videoEndPoint.RestrictFormats(f => f.Codec == VideoCodecsEnum.H264 || f.Codec == VideoCodecsEnum.VP8);
 
         var videoTrack = new MediaStreamTrack(
             _videoEndPoint.GetVideoSinkFormats(),
@@ -47,11 +57,16 @@ public sealed class WebRtcReceiverService : IDisposable
 
         _pc.OnVideoFrameReceived += (IPEndPoint ep, uint timestamp, byte[] frame, VideoFormat format) =>
         {
-            _videoEndPoint?.GotVideoFrame(ep, timestamp, frame, format);
+            try
+            {
+                _videoEndPoint?.GotVideoFrame(ep, timestamp, frame, format);
+            }
+            catch { /* drop malformed frame without killing peer */ }
         };
 
         _videoEndPoint.OnVideoSinkDecodedSample += (byte[] sample, uint width, uint height, int stride, VideoPixelFormatsEnum pixelFormat) =>
         {
+            if (sample == null || sample.Length == 0 || width == 0 || height == 0) return;
             VideoFrameDecoded?.Invoke(this, new DecodedVideoFrameEventArgs
             {
                 Width = (int)width,
@@ -82,9 +97,14 @@ public sealed class WebRtcReceiverService : IDisposable
             type = RTCSdpType.offer,
             sdp = offer.Sdp
         };
-        _pc.setRemoteDescription(remoteDesc);
+        var setResult = _pc.setRemoteDescription(remoteDesc);
+        if (setResult != SetDescriptionResultEnum.OK)
+        {
+            throw new InvalidOperationException($"Failed to set remote WebRTC offer ({setResult}).");
+        }
 
-        var answer = _pc.createAnswer(null);
+        var answer = _pc.createAnswer(null)
+            ?? throw new InvalidOperationException("Failed to create WebRTC SDP answer.");
         await _pc.setLocalDescription(answer);
 
         return new SdpPayload("answer", answer.sdp);
@@ -92,12 +112,16 @@ public sealed class WebRtcReceiverService : IDisposable
 
     public void AddRemoteIceCandidate(IceCandidatePayload ice)
     {
-        _pc?.addIceCandidate(new RTCIceCandidateInit
+        try
         {
-            sdpMid = ice.SdpMid,
-            sdpMLineIndex = (ushort)ice.SdpMLineIndex,
-            candidate = ice.Candidate
-        });
+            _pc?.addIceCandidate(new RTCIceCandidateInit
+            {
+                sdpMid = ice.SdpMid,
+                sdpMLineIndex = (ushort)ice.SdpMLineIndex,
+                candidate = ice.Candidate
+            });
+        }
+        catch { /* ignore late/invalid ICE candidate */ }
     }
 
     public void ClosePeer()

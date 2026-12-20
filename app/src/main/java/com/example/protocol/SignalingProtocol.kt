@@ -186,15 +186,17 @@ data class QrPairingPayload(
         fun parse(raw: String): QrPairingPayload? {
             return runCatching {
                 val uri = Uri.parse(raw.trim())
-                if (uri.scheme != ProtocolConstants.QR_SCHEME || uri.host != ProtocolConstants.QR_HOST) {
+                if (!uri.scheme.equals(ProtocolConstants.QR_SCHEME, ignoreCase = true) ||
+                    !uri.host.equals(ProtocolConstants.QR_HOST, ignoreCase = true)
+                ) {
                     return null
                 }
-                val host = uri.getQueryParameter("host")?.takeIf { it.isNotBlank() } ?: return null
-                val port = uri.getQueryParameter("port")?.toIntOrNull()
+                val host = uri.getQueryParameter("host")?.trim()?.takeIf { it.isNotBlank() } ?: return null
+                val port = uri.getQueryParameter("port")?.trim()?.toIntOrNull()
                     ?.takeIf { it in 1..65535 } ?: ProtocolConstants.DEFAULT_WS_PORT
-                val token = uri.getQueryParameter("token")?.takeIf { it.isNotBlank() } ?: return null
-                val name = uri.getQueryParameter("name")?.takeIf { it.isNotBlank() } ?: "Windows PC"
-                val fp = uri.getQueryParameter("fp").orEmpty()
+                val token = uri.getQueryParameter("token")?.trim()?.takeIf { it.isNotBlank() } ?: return null
+                val name = uri.getQueryParameter("name")?.trim()?.takeIf { it.isNotBlank() } ?: "Windows PC"
+                val fp = uri.getQueryParameter("fp")?.trim().orEmpty()
                 QrPairingPayload(
                     host = host,
                     port = port,

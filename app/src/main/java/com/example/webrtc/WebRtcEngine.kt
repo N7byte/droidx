@@ -106,6 +106,15 @@ class WebRtcEngine(
     private var initialized = false
     private val videoFrameLock = Any()
 
+    // Reusable per-frame scratch buffers to avoid GC pauses at 30/60 FPS
+    private var yRowScratch = ByteArray(0)
+    private var uSrcRowScratch = ByteArray(0)
+    private var vSrcRowScratch = ByteArray(0)
+    private var uDstRowScratch = ByteArray(0)
+    private var vDstRowScratch = ByteArray(0)
+    private var nv21Scratch = ByteArray(0)
+    private val jpegOutScratch = ByteArrayOutputStream(96 * 1024)
+
     @Synchronized
     fun initializeIfNeeded() {
         if (initialized) return
@@ -421,7 +430,8 @@ class WebRtcEngine(
         val dstVStride = out.strideV
 
         val yDup = yBuffer.duplicate()
-        val rowTemp = ByteArray(width)
+        if (yRowScratch.size < width) yRowScratch = ByteArray(width)
+        val rowTemp = yRowScratch
         for (row in 0 until height) {
             val srcOffset = row * yRowStride
             yDup.position(srcOffset)
@@ -457,16 +467,59 @@ class WebRtcEngine(
         val chromaW = (width + 1) / 2
         val uDup = uBuffer.duplicate()
         val vDup = vBuffer.duplicate()
-        val uRow = ByteArray(chromaW)
-        val vRow = ByteArray(chromaW)
+        val uCopyLen = ((chromaW - 1) * uPixelStride + 1).coerceAtLeast(chromaW)
+        val vCopyLen = ((chromaW - 1) * vPixelStride + 1).coerceAtLeast(chromaW)
+        if (uSrcRowScratch.size < uCopyLen) uSrcRowScratch = ByteArray(uCopyLen)
+        if (vSrcRowScratch.size < vCopyLen) vSrcRowScratch = ByteArray(vCopyLen)
+        if (uDstRowScratch.size < chromaW) uDstRowScratch = ByteArray(chromaW)
+        if (vDstRowScratch.size < chromaW) vDstRowScratch = ByteArray(chromaW)
+        val uSrcRow = uSrcRowScratch
+        val vSrcRow = vSrcRowScratch
+        val uRow = uDstRowScratch
+        val vRow = vDstRowScratch
+
+        val isPlanar = uPixelStride == 1 && vPixelStride == 1
+        val uLimit = uDup.limit()
+        val vLimit = vDup.limit()
 
         for (row in 0 until chromaH) {
             val uBase = row * uRowStride
             val vBase = row * vRowStride
-            for (col in 0 until chromaW) {
-                val targetCol = if (mirror) (chromaW - 1 - col) else col
-                uRow[targetCol] = uDup.get(uBase + col * uPixelStride)
-                vRow[targetCol] = vDup.get(vBase + col * vPixelStride)
+            val uRead = uCopyLen.coerceAtMost((uLimit - uBase).coerceAtLeast(0))
+            val vRead = vCopyLen.coerceAtMost((vLimit - vBase).coerceAtLeast(0))
+
+            if (isPlanar && !mirror && uRead >= chromaW && vRead >= chromaW) {
+                uDup.position(uBase)
+                uDup.get(uRow, 0, chromaW)
+                vDup.position(vBase)
+                vDup.get(vRow, 0, chromaW)
+            } else {
+                if (uRead > 0) {
+                    uDup.position(uBase)
+                    uDup.get(uSrcRow, 0, uRead)
+                }
+                if (vRead > 0) {
+                    vDup.position(vBase)
+                    vDup.get(vSrcRow, 0, vRead)
+                }
+                if (mirror) {
+                    for (col in 0 until chromaW) {
+                        val targetCol = chromaW - 1 - col
+                        val uIdx = col * uPixelStride
+                        val vIdx = col * vPixelStride
+                        if (uIdx < uRead) uRow[targetCol] = uSrcRow[uIdx]
+                        if (vIdx < vRead) vRow[targetCol] = vSrcRow[vIdx]
+                    }
+                } else {
+                    var uIdx = 0
+                    var vIdx = 0
+                    for (col in 0 until chromaW) {
+                        if (uIdx < uRead) uRow[col] = uSrcRow[uIdx]
+                        if (vIdx < vRead) vRow[col] = vSrcRow[vIdx]
+                        uIdx += uPixelStride
+                        vIdx += vPixelStride
+                    }
+                }
             }
             dstU.position(row * dstUStride)
             dstU.put(uRow, 0, chromaW)
@@ -488,7 +541,10 @@ class WebRtcEngine(
         vPlane: ImageProxy.PlaneProxy
     ): ByteArray? {
         return runCatching {
-            val nv21 = ByteArray(width * height * 3 / 2)
+            val needed = width * height * 3 / 2
+            if (nv21Scratch.size < needed) nv21Scratch = ByteArray(needed)
+            val nv21 = nv21Scratch
+
             val yBuf = yPlane.buffer.duplicate()
             var pos = 0
             for (r in 0 until height) {
@@ -496,20 +552,49 @@ class WebRtcEngine(
                 yBuf.get(nv21, pos, width)
                 pos += width
             }
+
             val uBuf = uPlane.buffer.duplicate()
             val vBuf = vPlane.buffer.duplicate()
             val chromaH = height / 2
             val chromaW = width / 2
+            val uPixelStride = uPlane.pixelStride
+            val vPixelStride = vPlane.pixelStride
+            val uCopyLen = ((chromaW - 1) * uPixelStride + 1).coerceAtLeast(chromaW)
+            val vCopyLen = ((chromaW - 1) * vPixelStride + 1).coerceAtLeast(chromaW)
+            if (uSrcRowScratch.size < uCopyLen) uSrcRowScratch = ByteArray(uCopyLen)
+            if (vSrcRowScratch.size < vCopyLen) vSrcRowScratch = ByteArray(vCopyLen)
+            val uSrc = uSrcRowScratch
+            val vSrc = vSrcRowScratch
+            val uLimit = uBuf.limit()
+            val vLimit = vBuf.limit()
+
             for (r in 0 until chromaH) {
+                val uBase = r * uPlane.rowStride
+                val vBase = r * vPlane.rowStride
+                val uRead = uCopyLen.coerceAtMost((uLimit - uBase).coerceAtLeast(0))
+                val vRead = vCopyLen.coerceAtMost((vLimit - vBase).coerceAtLeast(0))
+                if (uRead > 0) {
+                    uBuf.position(uBase)
+                    uBuf.get(uSrc, 0, uRead)
+                }
+                if (vRead > 0) {
+                    vBuf.position(vBase)
+                    vBuf.get(vSrc, 0, vRead)
+                }
+                var uIdx = 0
+                var vIdx = 0
                 for (c in 0 until chromaW) {
-                    nv21[pos++] = vBuf.get(r * vPlane.rowStride + c * vPlane.pixelStride)
-                    nv21[pos++] = uBuf.get(r * uPlane.rowStride + c * uPlane.pixelStride)
+                    nv21[pos++] = if (vIdx < vRead) vSrc[vIdx] else 128.toByte()
+                    nv21[pos++] = if (uIdx < uRead) uSrc[uIdx] else 128.toByte()
+                    uIdx += uPixelStride
+                    vIdx += vPixelStride
                 }
             }
+
             val yuvImage = YuvImage(nv21, ImageFormat.NV21, width, height, null)
-            val baos = ByteArrayOutputStream(64 * 1024)
-            yuvImage.compressToJpeg(Rect(0, 0, width, height), 80, baos)
-            baos.toByteArray()
+            jpegOutScratch.reset()
+            yuvImage.compressToJpeg(Rect(0, 0, width, height), 78, jpegOutScratch)
+            jpegOutScratch.toByteArray()
         }.getOrNull()
     }
 

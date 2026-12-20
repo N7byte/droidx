@@ -36,24 +36,89 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private int _selectedFps = 30;
     private bool _launchOnStartup;
     private bool _autoReconnect = true;
+    private bool _autoStartVirtualCamera = true;
     private bool _darkTheme = true;
     private ImageSource? _previewBitmap;
     private ImageSource? _qrCodeBitmap;
     private string _localEndpointInfo = "";
+    private string _endpointAddressOnly = "";
     private NetworkEndpointCandidate? _selectedEndpoint;
     private bool _suppressEndpointReload;
+    private int _previewFramePending;
+    private int _usbDecodePending;
+
+    private static readonly System.Windows.Media.Brush EmeraldBrush = CreateFrozenBrush(0x22, 0xC5, 0x5E);
+    private static readonly System.Windows.Media.Brush AmberBrush = CreateFrozenBrush(0xF5, 0x9E, 0x0B);
+    private static readonly System.Windows.Media.Brush MutedBrush = CreateFrozenBrush(0x5F, 0x66, 0x73);
+
+    private static System.Windows.Media.Brush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
 
     public ObservableCollection<NetworkEndpointCandidate> AvailableEndpoints { get; } = new();
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public string ConnectedDeviceName { get => _connectedDeviceName; set => SetField(ref _connectedDeviceName, value); }
-    public string ConnectionStatus { get => _connectionStatus; set => SetField(ref _connectionStatus, value); }
+    public string ConnectionStatus
+    {
+        get => _connectionStatus;
+        set
+        {
+            if (SetField(ref _connectionStatus, value))
+            {
+                OnPropertyChanged(nameof(StatusDotBrush));
+            }
+        }
+    }
     public string ConnectionMode { get => _connectionMode; set => SetField(ref _connectionMode, value); }
     public string QualityStats { get => _qualityStats; set => SetField(ref _qualityStats, value); }
     public string VirtualCamStatus { get => _virtualCamStatus; set => SetField(ref _virtualCamStatus, value); }
-    public bool IsVirtualCamRunning { get => _isVirtualCamRunning; set => SetField(ref _isVirtualCamRunning, value); }
-    public bool IsStreaming { get => _isStreaming; set => SetField(ref _isStreaming, value); }
+    public bool IsVirtualCamRunning
+    {
+        get => _isVirtualCamRunning;
+        set
+        {
+            if (SetField(ref _isVirtualCamRunning, value))
+            {
+                OnPropertyChanged(nameof(VirtualCamButtonText));
+                OnPropertyChanged(nameof(VirtualCamDotBrush));
+            }
+        }
+    }
+    public string VirtualCamButtonText => IsVirtualCamRunning ? "Stop Virtual Camera" : "Start Virtual Camera";
+    public System.Windows.Media.Brush VirtualCamDotBrush => IsVirtualCamRunning ? EmeraldBrush : MutedBrush;
+    public bool IsStreaming
+    {
+        get => _isStreaming;
+        set
+        {
+            if (SetField(ref _isStreaming, value))
+            {
+                OnPropertyChanged(nameof(StatusDotBrush));
+            }
+        }
+    }
+    public System.Windows.Media.Brush StatusDotBrush
+    {
+        get
+        {
+            if (IsStreaming) return EmeraldBrush;
+            var s = ConnectionStatus ?? "";
+            if (s.Contains("Negotiating", StringComparison.OrdinalIgnoreCase) ||
+                s.Contains("Connecting", StringComparison.OrdinalIgnoreCase) ||
+                s.Contains("Reconnecting", StringComparison.OrdinalIgnoreCase) ||
+                s.Contains("answer sent", StringComparison.OrdinalIgnoreCase) ||
+                s.Contains("Checking USB", StringComparison.OrdinalIgnoreCase))
+            {
+                return AmberBrush;
+            }
+            return MutedBrush;
+        }
+    }
     public string SelectedResolution
     {
         get => _selectedResolution;
@@ -66,7 +131,40 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
         }
     }
-    public int SelectedFps { get => _selectedFps; set => SetField(ref _selectedFps, value); }
+    public int SelectedFps
+    {
+        get => _selectedFps;
+        set
+        {
+            if (SetField(ref _selectedFps, value))
+            {
+                _settings.Current.TargetFps = value;
+                _settings.Save(_settings.Current);
+                OnPropertyChanged(nameof(SelectedFpsLabel));
+            }
+        }
+    }
+    public string SelectedFpsLabel
+    {
+        get => $"{_selectedFps} FPS";
+        set
+        {
+            var parsed = !string.IsNullOrWhiteSpace(value) && value.StartsWith("60", StringComparison.Ordinal) ? 60 : 30;
+            SelectedFps = parsed;
+        }
+    }
+    public bool AutoStartVirtualCamera
+    {
+        get => _autoStartVirtualCamera;
+        set
+        {
+            if (SetField(ref _autoStartVirtualCamera, value))
+            {
+                _settings.Current.AutoStartVirtualCamera = value;
+                _settings.Save(_settings.Current);
+            }
+        }
+    }
     public bool LaunchOnStartup
     {
         get => _launchOnStartup;
@@ -116,9 +214,21 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
         }
     }
-    public ImageSource? PreviewBitmap { get => _previewBitmap; set => SetField(ref _previewBitmap, value); }
+    public ImageSource? PreviewBitmap
+    {
+        get => _previewBitmap;
+        set
+        {
+            if (SetField(ref _previewBitmap, value))
+            {
+                OnPropertyChanged(nameof(ShowEmptyState));
+            }
+        }
+    }
+    public bool ShowEmptyState => _previewBitmap == null;
     public ImageSource? QrCodeBitmap { get => _qrCodeBitmap; set => SetField(ref _qrCodeBitmap, value); }
     public string LocalEndpointInfo { get => _localEndpointInfo; set => SetField(ref _localEndpointInfo, value); }
+    public string EndpointAddressOnly { get => _endpointAddressOnly; set => SetField(ref _endpointAddressOnly, value); }
 
     public MainViewModel()
     {
@@ -126,6 +236,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _selectedFps = _settings.Current.TargetFps;
         _launchOnStartup = _settings.Current.LaunchOnStartup;
         _autoReconnect = _settings.Current.AutoReconnect;
+        _autoStartVirtualCamera = _settings.Current.AutoStartVirtualCamera;
         _darkTheme = _settings.Current.DarkTheme;
 
         WireServices();
@@ -342,9 +453,24 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         UpdateEndpointAndQr(ip, token);
     }
 
+    public void CopyEndpointToClipboard()
+    {
+        if (string.IsNullOrWhiteSpace(EndpointAddressOnly)) return;
+        try
+        {
+            System.Windows.Clipboard.SetText(EndpointAddressOnly);
+            ConnectionStatus = $"Copied {EndpointAddressOnly} to clipboard";
+        }
+        catch (Exception ex)
+        {
+            ConnectionStatus = $"Clipboard unavailable: {ex.Message}";
+        }
+    }
+
     private void UpdateEndpointAndQr(string ip, string token)
     {
         var tokenPreview = token.Length >= 8 ? token[..8] : token;
+        EndpointAddressOnly = $"{ip}:{ProtocolConstants.DefaultWsPort}";
         LocalEndpointInfo = $"ws://{ip}:{ProtocolConstants.DefaultWsPort}  •  Token: {tokenPreview}…";
         GenerateQrCode(ip, ProtocolConstants.DefaultWsPort, token);
     }
@@ -450,6 +576,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private void DecodeAndDispatchJpeg(byte[] jpeg)
     {
         if (jpeg == null || jpeg.Length == 0) return;
+        if (System.Windows.Application.Current?.Dispatcher == null) return;
+        if (Interlocked.CompareExchange(ref _usbDecodePending, 1, 0) != 0) return;
+
         RunOnUi(() =>
         {
             try
@@ -475,6 +604,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 }
             }
             catch { /* drop corrupt JPEG frame */ }
+            finally
+            {
+                Interlocked.Exchange(ref _usbDecodePending, 0);
+            }
         });
     }
 
@@ -483,6 +616,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (width <= 0 || height <= 0 || bgra == null) return;
         int stride = width * 4;
         if (bgra.Length < stride * height) return;
+        if (System.Windows.Application.Current?.Dispatcher == null) return;
+        if (Interlocked.CompareExchange(ref _previewFramePending, 1, 0) != 0) return;
 
         RunOnUi(() =>
         {
@@ -493,14 +628,23 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 PreviewBitmap = bmp;
             }
             catch { /* ignore invalid frame buffer */ }
+            finally
+            {
+                Interlocked.Exchange(ref _previewFramePending, 0);
+            }
         });
+    }
+
+    private void OnPropertyChanged([CallerMemberName] string? name = null)
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 
     private bool SetField<T>(ref T field, T value, [CallerMemberName] string? name = null)
     {
         if (EqualityComparer<T>.Default.Equals(field, value)) return false;
         field = value;
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        OnPropertyChanged(name);
         return true;
     }
 

@@ -658,6 +658,16 @@ class WebcamSessionCoordinator(private val appContext: Context) {
                     cameraController.setMicEnabled(next)
                     webRtcEngine.setAudioEnabled(next)
                 }
+                "TOGGLE_MIRROR" -> {
+                    val next = !cameraController.state.value.mirrorVideo
+                    cameraController.setMirrorVideo(next)
+                    scope.launch { settingsRepository.updateMirror(next) }
+                }
+                "ROTATE_VIDEO" -> {
+                    val next = (cameraController.state.value.rotationDegrees + 90) % 360
+                    cameraController.setRotationDegrees(next)
+                    scope.launch { settingsRepository.updateRotation(next) }
+                }
                 "SET_ZOOM" -> cameraController.setZoomRatio(cmd.floatArg)
                 "STOP_STREAM" -> stopWebcam()
             }

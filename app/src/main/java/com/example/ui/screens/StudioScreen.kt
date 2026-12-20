@@ -94,6 +94,7 @@ import com.example.data.ResolutionPreset
 import com.example.ui.DroidCamViewModel
 import com.example.ui.components.CameraPreviewSurface
 import com.example.ui.components.ConnectionModeSelector
+import com.example.ui.components.DroidCamLogoMark
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GradientPrimaryButton
 import com.example.ui.components.StatusPulseBadge
@@ -280,7 +281,7 @@ fun StudioScreen(
                 health = health,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(274.dp)
+                    .height(312.dp)
             )
 
             StudioControlsDeck(
@@ -347,27 +348,14 @@ private fun StudioHeaderBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .background(
-                        Brush.linearGradient(listOf(tokens.accentStart, tokens.accentEnd)),
-                        RoundedCornerShape(12.dp)
-                    )
-                    .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Videocam,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(19.dp)
-                )
-            }
+            DroidCamLogoMark(size = 34.dp, showBorder = true)
             Column {
-                Text("DroidCamX", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    text = "Pro Webcam Studio",
+                    text = "DroidCamX",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Text(
+                    text = "STUDIO WEBCAM",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -381,27 +369,27 @@ private fun StudioHeaderBar(
             Row(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .clip(CircleShape)
+                    .clip(RoundedCornerShape(10.dp))
                     .background(
-                        if (showThemeTray) tokens.accentStart.copy(alpha = 0.16f) else tokens.glassElevatedFill,
-                        CircleShape
+                        if (showThemeTray) tokens.accentStart.copy(alpha = 0.14f) else tokens.glassFill,
+                        RoundedCornerShape(10.dp)
                     )
                     .border(
                         1.dp,
                         if (showThemeTray) tokens.accentStart else tokens.glassBorderTop,
-                        CircleShape
+                        RoundedCornerShape(10.dp)
                     )
                     .clickable(onClick = onToggleThemeTray)
                     .testTag("studio_quick_theme_button")
-                    .padding(horizontal = 11.dp, vertical = 7.dp),
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(10.dp)
+                        .size(9.dp)
                         .background(tokens.swatchColor, CircleShape)
-                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f), CircleShape)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
                 )
                 Text(
                     text = themeName,
@@ -413,11 +401,12 @@ private fun StudioHeaderBar(
             IconButton(
                 onClick = onNavigateQr,
                 colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = tokens.glassElevatedFill,
+                    containerColor = tokens.glassFill,
                     contentColor = MaterialTheme.colorScheme.onSurface
                 ),
                 modifier = Modifier
-                    .border(1.dp, tokens.glassBorderTop, CircleShape)
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(1.dp, tokens.glassBorderTop, RoundedCornerShape(10.dp))
                     .testTag("studio_qr_button")
             ) {
                 Icon(Icons.Rounded.QrCodeScanner, contentDescription = "Scan QR")
@@ -425,11 +414,12 @@ private fun StudioHeaderBar(
             IconButton(
                 onClick = onNavigateSettings,
                 colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = tokens.glassElevatedFill,
+                    containerColor = tokens.glassFill,
                     contentColor = MaterialTheme.colorScheme.onSurface
                 ),
                 modifier = Modifier
-                    .border(1.dp, tokens.glassBorderTop, CircleShape)
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(1.dp, tokens.glassBorderTop, RoundedCornerShape(10.dp))
                     .testTag("studio_settings_button")
             ) {
                 Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.action_open_settings))
@@ -452,19 +442,15 @@ private fun StudioPreviewCard(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalDroidCamTokens.current
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(18.dp)
     val isLive = session.connectionState == StreamConnectionState.STREAMING
-    val borderBrush = if (isLive) {
-        Brush.verticalGradient(listOf(StatusEmerald.copy(alpha = 0.85f), StatusEmerald.copy(alpha = 0.35f)))
-    } else {
-        Brush.verticalGradient(listOf(tokens.glassBorderTop, tokens.glassBorderBottom))
-    }
+    val borderColor = if (isLive) StatusEmerald.copy(alpha = 0.85f) else tokens.glassBorderTop
 
     Box(
         modifier = modifier
             .clip(shape)
-            .background(Color.Black, shape)
-            .border(1.2.dp, borderBrush, shape)
+            .background(Color(0xFF060709), shape)
+            .border(1.dp, borderColor, shape)
     ) {
         if (hasCameraPerm) {
             CameraPreviewSurface(
@@ -962,15 +948,15 @@ private fun QuickStudioToggle(
     testTag: String
 ) {
     val tokens = LocalDroidCamTokens.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(12.dp)
     val bgColor by animateColorAsState(
-        targetValue = if (active) tokens.accentStart.copy(alpha = 0.18f) else tokens.glassFill,
-        animationSpec = tween(180),
+        targetValue = if (active) tokens.accentStart.copy(alpha = 0.14f) else tokens.glassFill,
+        animationSpec = tween(160),
         label = "toggle_bg_$label"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (active) tokens.accentStart.copy(alpha = 0.72f) else tokens.glassBorderBottom,
-        animationSpec = tween(180),
+        targetValue = if (active) tokens.accentStart else tokens.glassBorderTop,
+        animationSpec = tween(160),
         label = "toggle_border_$label"
     )
 
@@ -990,7 +976,7 @@ private fun QuickStudioToggle(
             imageVector = icon,
             contentDescription = label,
             tint = if (active) tokens.accentStart else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(19.dp)
+            modifier = Modifier.size(18.dp)
         )
         Text(
             text = label,

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -174,11 +175,17 @@ fun DroidCamNavHost(
                             navController = navController,
                             startDestination = StudioRoute,
                             enterTransition = {
-                                fadeIn(tween(180)) + scaleIn(initialScale = 0.985f, animationSpec = tween(180))
+                                fadeIn(tween(150, easing = androidx.compose.animation.core.FastOutSlowInEasing))
                             },
-                            exitTransition = { fadeOut(tween(140)) },
-                            popEnterTransition = { fadeIn(tween(180)) },
-                            popExitTransition = { fadeOut(tween(140)) },
+                            exitTransition = {
+                                fadeOut(tween(120, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                            },
+                            popEnterTransition = {
+                                fadeIn(tween(150, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                            },
+                            popExitTransition = {
+                                fadeOut(tween(120, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                            },
                             modifier = Modifier.weight(1f)
                         ) {
                             composable<StudioRoute> {
@@ -258,48 +265,38 @@ private fun GlassyBottomBar(
     onSelect: (Any) -> Unit
 ) {
     val tokens = LocalDroidCamTokens.current
-    val pillShape = RoundedCornerShape(26.dp)
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .background(tokens.glassFill)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(tokens.glassBorderTop)
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(pillShape)
-                .background(
-                    Brush.verticalGradient(listOf(tokens.glassHighlight, tokens.glassElevatedFill)),
-                    pillShape
-                )
-                .border(
-                    width = 1.dp,
-                    brush = Brush.verticalGradient(listOf(tokens.glassBorderTop, tokens.glassBorderBottom)),
-                    shape = pillShape
-                )
-                .padding(horizontal = 6.dp, vertical = 6.dp),
+                .navigationBarsPadding()
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEach { item ->
                 val selected = currentDest?.hasRoute(item.route::class) == true
-                val itemShape = RoundedCornerShape(20.dp)
+                val itemShape = RoundedCornerShape(12.dp)
                 val bgTint by androidx.compose.animation.animateColorAsState(
-                    targetValue = if (selected) tokens.accentStart.copy(alpha = 0.16f) else Color.Transparent,
-                    animationSpec = tween(200),
+                    targetValue = if (selected) tokens.accentStart.copy(alpha = 0.12f) else Color.Transparent,
+                    animationSpec = tween(160),
                     label = "nav_bg_${item.label}"
                 )
                 val fgTint by androidx.compose.animation.animateColorAsState(
                     targetValue = if (selected) tokens.accentStart else MaterialTheme.colorScheme.onSurfaceVariant,
-                    animationSpec = tween(200),
+                    animationSpec = tween(160),
                     label = "nav_fg_${item.label}"
-                )
-                val iconScale by androidx.compose.animation.core.animateFloatAsState(
-                    targetValue = if (selected) 1.08f else 1f,
-                    animationSpec = androidx.compose.animation.core.spring(),
-                    label = "nav_scale_${item.label}"
                 )
                 Column(
                     modifier = Modifier
@@ -311,18 +308,13 @@ private fun GlassyBottomBar(
                         .testTag(item.testTag)
                         .padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Icon(
                         imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
                         contentDescription = item.label,
                         tint = fgTint,
-                        modifier = Modifier
-                            .size(21.dp)
-                            .graphicsLayer {
-                                scaleX = iconScale
-                                scaleY = iconScale
-                            }
+                        modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = item.label,

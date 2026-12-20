@@ -149,10 +149,23 @@ class CameraController(private val context: Context) {
         resolution: ResolutionPreset,
         targetFps: Int
     ) {
+        val alreadyBoundSame = boundCamera != null &&
+            this.lifecycleOwner === lifecycleOwner &&
+            this.previewView === previewView &&
+            this.currentResolution == resolution &&
+            this.currentTargetFps == targetFps
+        if (alreadyBoundSame) return
+
         this.lifecycleOwner = lifecycleOwner
         this.previewView = previewView
         this.currentResolution = resolution
         this.currentTargetFps = targetFps
+
+        val existingProvider = cameraProvider
+        if (existingProvider != null) {
+            rebindUseCases()
+            return
+        }
 
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
@@ -195,6 +208,18 @@ class CameraController(private val context: Context) {
             )
         }
         rebindUseCases()
+    }
+
+    private fun pickBestFpsRange(cameraId: String, desiredFps: Int): Range<Int>? {
+        return runCatching {
+            val manager = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return null
+            val chars = manager.getCameraCharacteristics(cameraId)
+            val ranges = chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
+                ?.takeIf { it.isNotEmpty() } ?: return null
+            ranges.firstOrNull { it.lower == desiredFps && it.upper == desiredFps }
+                ?: ranges.filter { it.upper >= desiredFps }.minByOrNull { it.upper - it.lower }
+                ?: ranges.maxByOrNull { it.upper }
+        }.getOrNull()
     }
 
     private fun rebindUseCases() {
@@ -243,14 +268,17 @@ class CameraController(private val context: Context) {
 
         val lens = _state.value.availableLenses.firstOrNull { it.cameraId == selectedId }
         val effectiveFps = if (currentTargetFps >= 60 && lens?.supports60Fps == true) 60 else 30
-        Camera2Interop.Extender(analysisBuilder).setCaptureRequestOption(
-            CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
-            Range(effectiveFps, effectiveFps)
-        )
-        Camera2Interop.Extender(previewBuilder).setCaptureRequestOption(
-            CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
-            Range(effectiveFps, effectiveFps)
-        )
+        val bestRange = pickBestFpsRange(selectedId, effectiveFps)
+        if (bestRange != null) {
+            Camera2Interop.Extender(analysisBuilder).setCaptureRequestOption(
+                CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
+                bestRange
+            )
+            Camera2Interop.Extender(previewBuilder).setCaptureRequestOption(
+                CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
+                bestRange
+            )
+        }
 
         val preview = previewBuilder.build().also {
             it.surfaceProvider = pv.surfaceProvider

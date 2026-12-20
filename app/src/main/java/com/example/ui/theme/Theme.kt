@@ -1,8 +1,6 @@
 package com.example.ui.theme
 
 import android.app.Activity
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -20,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
 enum class ThemePreference(val displayName: String) {
-    NIGHT("Night"),
+    NIGHT("Graphite"),
     LIGHT("Light"),
     CREAM("Cream"),
     BLUSH("Blush"),
@@ -64,14 +63,14 @@ val LocalDroidCamTokens = staticCompositionLocalOf {
 private val NightColorScheme = darkColorScheme(
     primary = NightAccentPrimary,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF1D366B),
-    onPrimaryContainer = Color(0xFFDBEAFE),
+    primaryContainer = Color(0xFF2D1912),
+    onPrimaryContainer = Color(0xFFFFD8CC),
     secondary = NightAccentSecondary,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFF39206E),
-    onSecondaryContainer = Color(0xFFEDE9FE),
+    secondaryContainer = Color(0xFF22252D),
+    onSecondaryContainer = Color(0xFFE4E7EC),
     tertiary = NightTertiary,
-    onTertiary = Color(0xFF042F2E),
+    onTertiary = Color(0xFF052010),
     background = NightBgStart,
     onBackground = NightTextPrimary,
     surface = NightSurface,
@@ -80,9 +79,9 @@ private val NightColorScheme = darkColorScheme(
     onSurfaceVariant = NightTextSecondary,
     surfaceContainerLow = NightSurface,
     surfaceContainer = NightSurfaceElevated,
-    surfaceContainerHigh = Color(0xFF232C44),
-    outline = Color(0xFF33415C),
-    outlineVariant = Color(0xFF1E2638),
+    surfaceContainerHigh = Color(0xFF22262F),
+    outline = Color(0xFF2B303B),
+    outlineVariant = Color(0xFF1F232C),
     error = StatusCoral,
     onError = Color.White,
     errorContainer = StatusCoralContainer,
@@ -92,12 +91,12 @@ private val NightColorScheme = darkColorScheme(
 private val LightColorScheme = lightColorScheme(
     primary = LightAccentPrimary,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFDBEAFE),
-    onPrimaryContainer = Color(0xFF1E3A8A),
+    primaryContainer = Color(0xFFFDE8E1),
+    onPrimaryContainer = Color(0xFF701E08),
     secondary = LightAccentSecondary,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE0E7FF),
-    onSecondaryContainer = Color(0xFF312E81),
+    secondaryContainer = Color(0xFFEAECEF),
+    onSecondaryContainer = Color(0xFF1F242D),
     tertiary = LightTertiary,
     onTertiary = Color.White,
     background = LightBgStart,
@@ -108,9 +107,9 @@ private val LightColorScheme = lightColorScheme(
     onSurfaceVariant = LightTextSecondary,
     surfaceContainerLow = LightSurface,
     surfaceContainer = LightSurfaceElevated,
-    surfaceContainerHigh = Color(0xFFE4ECF9),
-    outline = Color(0xFFCBD5E1),
-    outlineVariant = Color(0xFFE2E8F0),
+    surfaceContainerHigh = Color(0xFFE8EBEF),
+    outline = Color(0xFFD5D9E0),
+    outlineVariant = Color(0xFFE7EAEF),
     error = Color(0xFFDC2626),
     onError = Color.White,
     errorContainer = Color(0xFFFEE2E2),
@@ -120,12 +119,12 @@ private val LightColorScheme = lightColorScheme(
 private val CreamColorScheme = lightColorScheme(
     primary = CreamAccentPrimary,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFFBE6D2),
-    onPrimaryContainer = Color(0xFF5A2B0C),
+    primaryContainer = Color(0xFFF7E4D8),
+    onPrimaryContainer = Color(0xFF5A250E),
     secondary = CreamAccentSecondary,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFFEF0D1),
-    onSecondaryContainer = Color(0xFF6B3B05),
+    secondaryContainer = Color(0xFFEEE6D8),
+    onSecondaryContainer = Color(0xFF3E3228),
     tertiary = CreamTertiary,
     onTertiary = Color.White,
     background = CreamBgStart,
@@ -136,9 +135,9 @@ private val CreamColorScheme = lightColorScheme(
     onSurfaceVariant = CreamTextSecondary,
     surfaceContainerLow = CreamSurface,
     surfaceContainer = CreamSurfaceElevated,
-    surfaceContainerHigh = Color(0xFFEFE4D0),
-    outline = Color(0xFFD9CBB3),
-    outlineVariant = Color(0xFFEAE0CE),
+    surfaceContainerHigh = Color(0xFFECE4D6),
+    outline = Color(0xFFD9CFC0),
+    outlineVariant = Color(0xFFEAE2D4),
     error = Color(0xFFDC2626),
     onError = Color.White,
     errorContainer = Color(0xFFFEE2E2),
@@ -148,12 +147,12 @@ private val CreamColorScheme = lightColorScheme(
 private val BlushColorScheme = lightColorScheme(
     primary = BlushAccentPrimary,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFFDE0EA),
-    onPrimaryContainer = Color(0xFF6B1536),
+    primaryContainer = Color(0xFFF9DFE8),
+    onPrimaryContainer = Color(0xFF611632),
     secondary = BlushAccentSecondary,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFF3E8FF),
-    onSecondaryContainer = Color(0xFF4C1D95),
+    secondaryContainer = Color(0xFFF0E4E9),
+    onSecondaryContainer = Color(0xFF3C252F),
     tertiary = BlushTertiary,
     onTertiary = Color.White,
     background = BlushBgStart,
@@ -164,9 +163,9 @@ private val BlushColorScheme = lightColorScheme(
     onSurfaceVariant = BlushTextSecondary,
     surfaceContainerLow = BlushSurface,
     surfaceContainer = BlushSurfaceElevated,
-    surfaceContainerHigh = Color(0xFFF6DDE6),
-    outline = Color(0xFFE5C5D1),
-    outlineVariant = Color(0xFFF2DCE4),
+    surfaceContainerHigh = Color(0xFFEEE0E6),
+    outline = Color(0xFFDFCAD3),
+    outlineVariant = Color(0xFFEDE0E6),
     error = Color(0xFFDC2626),
     onError = Color.White,
     errorContainer = Color(0xFFFEE2E2),
@@ -176,12 +175,12 @@ private val BlushColorScheme = lightColorScheme(
 private val MintColorScheme = lightColorScheme(
     primary = MintAccentPrimary,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFCCFBF1),
-    onPrimaryContainer = Color(0xFF115E59),
+    primaryContainer = Color(0xFFD4EFEA),
+    onPrimaryContainer = Color(0xFF0A433E),
     secondary = MintAccentSecondary,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD1FAE5),
-    onSecondaryContainer = Color(0xFF065F46),
+    secondaryContainer = Color(0xFFDFECE7),
+    onSecondaryContainer = Color(0xFF1F3832),
     tertiary = MintTertiary,
     onTertiary = Color.White,
     background = MintBgStart,
@@ -192,9 +191,9 @@ private val MintColorScheme = lightColorScheme(
     onSurfaceVariant = MintTextSecondary,
     surfaceContainerLow = MintSurface,
     surfaceContainer = MintSurfaceElevated,
-    surfaceContainerHigh = Color(0xFFD4EEE3),
-    outline = Color(0xFFB7DEC8),
-    outlineVariant = Color(0xFFD5ECE0),
+    surfaceContainerHigh = Color(0xFFDDECE6),
+    outline = Color(0xFFBDD4CC),
+    outlineVariant = Color(0xFFDAE8E2),
     error = Color(0xFFDC2626),
     onError = Color.White,
     errorContainer = Color(0xFFFEE2E2),
@@ -202,12 +201,12 @@ private val MintColorScheme = lightColorScheme(
 )
 
 fun themeSwatchColor(pref: ThemePreference): Color = when (pref) {
-    ThemePreference.NIGHT -> Color(0xFF121827)
-    ThemePreference.LIGHT -> Color(0xFFE8EFFA)
-    ThemePreference.CREAM -> Color(0xFFF2DEC2)
-    ThemePreference.BLUSH -> Color(0xFFF7CBD9)
-    ThemePreference.MINT -> Color(0xFFC7EFE0)
-    ThemePreference.SYSTEM -> Color(0xFF64748B)
+    ThemePreference.NIGHT -> Color(0xFF111317)
+    ThemePreference.LIGHT -> Color(0xFFF1F3F6)
+    ThemePreference.CREAM -> Color(0xFFF1E5D0)
+    ThemePreference.BLUSH -> Color(0xFFF3D5E0)
+    ThemePreference.MINT -> Color(0xFFCDE9DE)
+    ThemePreference.SYSTEM -> Color(0xFF6B7280)
 }
 
 fun buildThemeTokens(preference: ThemePreference, systemDark: Boolean): DroidCamThemeTokens {
@@ -220,20 +219,20 @@ fun buildThemeTokens(preference: ThemePreference, systemDark: Boolean): DroidCam
     return when (resolved) {
         ThemePreference.NIGHT -> DroidCamThemeTokens(
             isDark = true,
-            themeName = "Night",
+            themeName = "Graphite",
             bgStart = NightBgStart,
             bgMid = NightBgMid,
             bgEnd = NightBgEnd,
-            orbPrimary = NightAccentPrimary.copy(alpha = 0.24f),
-            orbSecondary = NightAccentSecondary.copy(alpha = 0.20f),
-            glassFill = Color(0xFF141B2D).copy(alpha = 0.72f),
-            glassElevatedFill = Color(0xFF1C263E).copy(alpha = 0.84f),
-            glassHighlight = Color.White.copy(alpha = 0.06f),
-            glassBorderTop = Color.White.copy(alpha = 0.20f),
-            glassBorderBottom = Color.White.copy(alpha = 0.05f),
-            divider = Color.White.copy(alpha = 0.08f),
-            hudFill = Color.Black.copy(alpha = 0.56f),
-            hudBorder = Color.White.copy(alpha = 0.18f),
+            orbPrimary = Color.White.copy(alpha = 0.03f),
+            orbSecondary = NightAccentPrimary.copy(alpha = 0.06f),
+            glassFill = NightSurface,
+            glassElevatedFill = NightSurfaceElevated,
+            glassHighlight = Color(0xFF1E222A),
+            glassBorderTop = Color(0xFF2B303B),
+            glassBorderBottom = Color(0xFF1F232C),
+            divider = Color.White.copy(alpha = 0.07f),
+            hudFill = Color(0xCC0B0C0E),
+            hudBorder = Color.White.copy(alpha = 0.14f),
             accentStart = NightAccentPrimary,
             accentEnd = NightAccentSecondary,
             swatchColor = themeSwatchColor(ThemePreference.NIGHT)
@@ -245,16 +244,16 @@ fun buildThemeTokens(preference: ThemePreference, systemDark: Boolean): DroidCam
             bgStart = LightBgStart,
             bgMid = LightBgMid,
             bgEnd = LightBgEnd,
-            orbPrimary = LightAccentPrimary.copy(alpha = 0.15f),
-            orbSecondary = LightAccentSecondary.copy(alpha = 0.13f),
-            glassFill = Color.White.copy(alpha = 0.72f),
-            glassElevatedFill = Color.White.copy(alpha = 0.90f),
-            glassHighlight = Color.White.copy(alpha = 0.96f),
-            glassBorderTop = Color.White.copy(alpha = 0.98f),
-            glassBorderBottom = LightAccentPrimary.copy(alpha = 0.16f),
-            divider = Color(0xFF0F172A).copy(alpha = 0.07f),
-            hudFill = Color(0xFF0F172A).copy(alpha = 0.64f),
-            hudBorder = Color.White.copy(alpha = 0.24f),
+            orbPrimary = Color.White.copy(alpha = 0.45f),
+            orbSecondary = LightAccentPrimary.copy(alpha = 0.04f),
+            glassFill = LightSurface,
+            glassElevatedFill = LightSurfaceElevated,
+            glassHighlight = LightSurface,
+            glassBorderTop = Color(0xFFE0E4EB),
+            glassBorderBottom = Color(0xFFE8EBF0),
+            divider = Color(0xFF111318).copy(alpha = 0.07f),
+            hudFill = Color(0xC9111318),
+            hudBorder = Color.White.copy(alpha = 0.22f),
             accentStart = LightAccentPrimary,
             accentEnd = LightAccentSecondary,
             swatchColor = themeSwatchColor(ThemePreference.LIGHT)
@@ -266,16 +265,16 @@ fun buildThemeTokens(preference: ThemePreference, systemDark: Boolean): DroidCam
             bgStart = CreamBgStart,
             bgMid = CreamBgMid,
             bgEnd = CreamBgEnd,
-            orbPrimary = CreamAccentPrimary.copy(alpha = 0.17f),
-            orbSecondary = CreamAccentSecondary.copy(alpha = 0.15f),
-            glassFill = Color(0xFFFFFDF9).copy(alpha = 0.72f),
-            glassElevatedFill = Color(0xFFFFFBF3).copy(alpha = 0.90f),
-            glassHighlight = Color.White.copy(alpha = 0.92f),
-            glassBorderTop = Color.White.copy(alpha = 0.95f),
-            glassBorderBottom = CreamAccentPrimary.copy(alpha = 0.19f),
+            orbPrimary = Color.White.copy(alpha = 0.35f),
+            orbSecondary = CreamAccentPrimary.copy(alpha = 0.05f),
+            glassFill = CreamSurface,
+            glassElevatedFill = CreamSurfaceElevated,
+            glassHighlight = CreamSurface,
+            glassBorderTop = Color(0xFFDFD5C6),
+            glassBorderBottom = Color(0xFFEAE2D4),
             divider = CreamTextPrimary.copy(alpha = 0.08f),
-            hudFill = Color(0xFF2B211A).copy(alpha = 0.66f),
-            hudBorder = Color(0xFFFFF8EC).copy(alpha = 0.24f),
+            hudFill = Color(0xCC211B16),
+            hudBorder = Color(0xFFFFF8EC).copy(alpha = 0.22f),
             accentStart = CreamAccentPrimary,
             accentEnd = CreamAccentSecondary,
             swatchColor = themeSwatchColor(ThemePreference.CREAM)
@@ -287,16 +286,16 @@ fun buildThemeTokens(preference: ThemePreference, systemDark: Boolean): DroidCam
             bgStart = BlushBgStart,
             bgMid = BlushBgMid,
             bgEnd = BlushBgEnd,
-            orbPrimary = BlushAccentPrimary.copy(alpha = 0.17f),
-            orbSecondary = BlushAccentSecondary.copy(alpha = 0.13f),
-            glassFill = Color(0xFFFFFAFC).copy(alpha = 0.72f),
-            glassElevatedFill = Color(0xFFFFF5F8).copy(alpha = 0.90f),
-            glassHighlight = Color.White.copy(alpha = 0.94f),
-            glassBorderTop = Color.White.copy(alpha = 0.96f),
-            glassBorderBottom = BlushAccentPrimary.copy(alpha = 0.19f),
+            orbPrimary = Color.White.copy(alpha = 0.35f),
+            orbSecondary = BlushAccentPrimary.copy(alpha = 0.05f),
+            glassFill = BlushSurface,
+            glassElevatedFill = BlushSurfaceElevated,
+            glassHighlight = BlushSurface,
+            glassBorderTop = Color(0xFFE3CED7),
+            glassBorderBottom = Color(0xFFEDE0E6),
             divider = BlushTextPrimary.copy(alpha = 0.08f),
-            hudFill = Color(0xFF2E1822).copy(alpha = 0.66f),
-            hudBorder = Color.White.copy(alpha = 0.24f),
+            hudFill = Color(0xCC26171E),
+            hudBorder = Color.White.copy(alpha = 0.22f),
             accentStart = BlushAccentPrimary,
             accentEnd = BlushAccentSecondary,
             swatchColor = themeSwatchColor(ThemePreference.BLUSH)
@@ -308,16 +307,16 @@ fun buildThemeTokens(preference: ThemePreference, systemDark: Boolean): DroidCam
             bgStart = MintBgStart,
             bgMid = MintBgMid,
             bgEnd = MintBgEnd,
-            orbPrimary = MintAccentPrimary.copy(alpha = 0.17f),
-            orbSecondary = MintAccentSecondary.copy(alpha = 0.15f),
-            glassFill = Color(0xFFF9FFFC).copy(alpha = 0.72f),
-            glassElevatedFill = Color(0xFFF3FDF8).copy(alpha = 0.90f),
-            glassHighlight = Color.White.copy(alpha = 0.94f),
-            glassBorderTop = Color.White.copy(alpha = 0.96f),
-            glassBorderBottom = MintAccentPrimary.copy(alpha = 0.19f),
+            orbPrimary = Color.White.copy(alpha = 0.35f),
+            orbSecondary = MintAccentPrimary.copy(alpha = 0.05f),
+            glassFill = MintSurface,
+            glassElevatedFill = MintSurfaceElevated,
+            glassHighlight = MintSurface,
+            glassBorderTop = Color(0xFFC5DDD4),
+            glassBorderBottom = Color(0xFFD9EAE3),
             divider = MintTextPrimary.copy(alpha = 0.08f),
-            hudFill = Color(0xFF102A23).copy(alpha = 0.66f),
-            hudBorder = Color.White.copy(alpha = 0.24f),
+            hudFill = Color(0xCC10221E),
+            hudBorder = Color.White.copy(alpha = 0.22f),
             accentStart = MintAccentPrimary,
             accentEnd = MintAccentSecondary,
             swatchColor = themeSwatchColor(ThemePreference.MINT)
@@ -328,11 +327,11 @@ fun buildThemeTokens(preference: ThemePreference, systemDark: Boolean): DroidCam
 }
 
 val DroidCamXShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(18.dp),
+    extraLarge = RoundedCornerShape(22.dp)
 )
 
 @Composable
@@ -347,37 +346,19 @@ fun DroidCamXTheme(
         themePreference
     }
 
-    val rawTokens = buildThemeTokens(resolved, systemDark)
-    val animSpec = tween<Color>(durationMillis = 280)
+    val tokens = remember(resolved, systemDark) {
+        buildThemeTokens(resolved, systemDark)
+    }
 
-    val animatedTokens = DroidCamThemeTokens(
-        isDark = rawTokens.isDark,
-        themeName = rawTokens.themeName,
-        bgStart = animateColorAsState(rawTokens.bgStart, animSpec, label = "bgStart").value,
-        bgMid = animateColorAsState(rawTokens.bgMid, animSpec, label = "bgMid").value,
-        bgEnd = animateColorAsState(rawTokens.bgEnd, animSpec, label = "bgEnd").value,
-        orbPrimary = animateColorAsState(rawTokens.orbPrimary, animSpec, label = "orbPrimary").value,
-        orbSecondary = animateColorAsState(rawTokens.orbSecondary, animSpec, label = "orbSecondary").value,
-        glassFill = animateColorAsState(rawTokens.glassFill, animSpec, label = "glassFill").value,
-        glassElevatedFill = animateColorAsState(rawTokens.glassElevatedFill, animSpec, label = "glassElevated").value,
-        glassHighlight = animateColorAsState(rawTokens.glassHighlight, animSpec, label = "glassHighlight").value,
-        glassBorderTop = animateColorAsState(rawTokens.glassBorderTop, animSpec, label = "borderTop").value,
-        glassBorderBottom = animateColorAsState(rawTokens.glassBorderBottom, animSpec, label = "borderBot").value,
-        divider = animateColorAsState(rawTokens.divider, animSpec, label = "divider").value,
-        hudFill = rawTokens.hudFill,
-        hudBorder = rawTokens.hudBorder,
-        accentStart = animateColorAsState(rawTokens.accentStart, animSpec, label = "accentStart").value,
-        accentEnd = animateColorAsState(rawTokens.accentEnd, animSpec, label = "accentEnd").value,
-        swatchColor = rawTokens.swatchColor
-    )
-
-    val colorScheme = when (resolved) {
-        ThemePreference.NIGHT -> NightColorScheme
-        ThemePreference.LIGHT -> LightColorScheme
-        ThemePreference.CREAM -> CreamColorScheme
-        ThemePreference.BLUSH -> BlushColorScheme
-        ThemePreference.MINT -> MintColorScheme
-        ThemePreference.SYSTEM -> NightColorScheme
+    val colorScheme = remember(resolved) {
+        when (resolved) {
+            ThemePreference.NIGHT -> NightColorScheme
+            ThemePreference.LIGHT -> LightColorScheme
+            ThemePreference.CREAM -> CreamColorScheme
+            ThemePreference.BLUSH -> BlushColorScheme
+            ThemePreference.MINT -> MintColorScheme
+            ThemePreference.SYSTEM -> NightColorScheme
+        }
     }
 
     val view = LocalView.current
@@ -386,14 +367,14 @@ fun DroidCamXTheme(
             val window = (view.context as? Activity)?.window
             if (window != null) {
                 WindowCompat.getInsetsController(window, view).apply {
-                    isAppearanceLightStatusBars = !rawTokens.isDark
-                    isAppearanceLightNavigationBars = !rawTokens.isDark
+                    isAppearanceLightStatusBars = !tokens.isDark
+                    isAppearanceLightNavigationBars = !tokens.isDark
                 }
             }
         }
     }
 
-    CompositionLocalProvider(LocalDroidCamTokens provides animatedTokens) {
+    CompositionLocalProvider(LocalDroidCamTokens provides tokens) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = DroidCamXTypography,

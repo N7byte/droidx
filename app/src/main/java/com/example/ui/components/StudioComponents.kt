@@ -8,7 +8,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -31,7 +30,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,7 +44,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Usb
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -60,17 +57,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -79,13 +80,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.connection.ConnectionMode
 import com.example.connection.StreamConnectionState
 import com.example.ui.theme.LocalDroidCamTokens
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusCoral
-import com.example.ui.theme.StatusCoralDeep
 import com.example.ui.theme.StatusEmerald
 import com.example.ui.theme.ThemePreference
 import com.example.ui.theme.buildThemeTokens
@@ -95,8 +96,101 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Full-bleed ambient frosted backdrop rendered cleanly on Canvas/drawBehind at 60/120fps,
- * giving GlassCard panels realistic translucent depth across Night, Light, Cream, Blush, and Mint.
+ * Crisp geometric DroidCamX aperture-reticle brand mark matching the launcher & Windows EXE icon.
+ * Matte graphite tile with rounded white lens brackets, optical ring, and signal vermilion dot.
+ */
+@Composable
+fun DroidCamLogoMark(
+    modifier: Modifier = Modifier,
+    size: Dp = 36.dp,
+    tileColor: Color = Color(0xFF0F1115),
+    strokeColor: Color = Color(0xFFF4F5F7),
+    dotColor: Color = Color(0xFFFF5A2C),
+    showBorder: Boolean = true
+) {
+    val tokens = LocalDroidCamTokens.current
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val corner = w * 0.28f
+
+        drawRoundRect(
+            color = tileColor,
+            cornerRadius = CornerRadius(corner, corner)
+        )
+        if (showBorder) {
+            drawRoundRect(
+                color = if (tokens.isDark) Color(0xFF2B303B) else Color(0xFF2B303B).copy(alpha = 0.25f),
+                cornerRadius = CornerRadius(corner, corner),
+                style = Stroke(width = w * 0.032f)
+            )
+        }
+
+        val strokeW = w * 0.075f
+        val pad = w * 0.23f
+        val arm = w * 0.145f
+        val bracketStroke = Stroke(width = strokeW, cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+        // Top-left bracket
+        drawPath(
+            path = Path().apply {
+                moveTo(pad, pad + arm)
+                lineTo(pad, pad)
+                lineTo(pad + arm, pad)
+            },
+            color = strokeColor,
+            style = bracketStroke
+        )
+        // Top-right bracket
+        drawPath(
+            path = Path().apply {
+                moveTo(w - pad - arm, pad)
+                lineTo(w - pad, pad)
+                lineTo(w - pad, pad + arm)
+            },
+            color = strokeColor,
+            style = bracketStroke
+        )
+        // Bottom-left bracket
+        drawPath(
+            path = Path().apply {
+                moveTo(pad, h - pad - arm)
+                lineTo(pad, h - pad)
+                lineTo(pad + arm, h - pad)
+            },
+            color = strokeColor,
+            style = bracketStroke
+        )
+        // Bottom-right bracket
+        drawPath(
+            path = Path().apply {
+                moveTo(w - pad - arm, h - pad)
+                lineTo(w - pad, h - pad)
+                lineTo(w - pad, h - pad - arm)
+            },
+            color = strokeColor,
+            style = bracketStroke
+        )
+
+        // Lens ring
+        drawCircle(
+            color = strokeColor,
+            radius = w * 0.175f,
+            center = Offset(w * 0.5f, h * 0.5f),
+            style = Stroke(width = strokeW)
+        )
+
+        // Signal vermilion sensor dot
+        drawCircle(
+            color = dotColor,
+            radius = w * 0.068f,
+            center = Offset(w * 0.5f, h * 0.5f)
+        )
+    }
+}
+
+/**
+ * Clean, understated matte studio canvas with whisper-subtle tonal vignette.
  */
 @Composable
 fun AmbientGlassBackground(
@@ -107,39 +201,21 @@ fun AmbientGlassBackground(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .drawBehind {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(tokens.bgStart, tokens.bgMid, tokens.bgEnd)
-                    )
+            .drawWithCache {
+                val bgBrush = Brush.verticalGradient(
+                    colors = listOf(tokens.bgStart, tokens.bgMid, tokens.bgEnd)
                 )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(tokens.orbPrimary, Color.Transparent),
-                        center = Offset(size.width * 0.14f, size.height * 0.12f),
-                        radius = size.maxDimension * 0.56f
-                    ),
-                    radius = size.maxDimension * 0.56f,
-                    center = Offset(size.width * 0.14f, size.height * 0.12f)
+                val cornerCenter = Offset(size.width * 0.92f, size.height * 0.06f)
+                val cornerRadius = size.maxDimension * 0.52f
+                val subtleGlow = Brush.radialGradient(
+                    colors = listOf(tokens.orbSecondary, Color.Transparent),
+                    center = cornerCenter,
+                    radius = cornerRadius
                 )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(tokens.orbSecondary, Color.Transparent),
-                        center = Offset(size.width * 0.88f, size.height * 0.72f),
-                        radius = size.maxDimension * 0.58f
-                    ),
-                    radius = size.maxDimension * 0.58f,
-                    center = Offset(size.width * 0.88f, size.height * 0.72f)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(tokens.accentStart.copy(alpha = 0.08f), Color.Transparent),
-                        center = Offset(size.width * 0.5f, size.height * 0.45f),
-                        radius = size.maxDimension * 0.48f
-                    ),
-                    radius = size.maxDimension * 0.48f,
-                    center = Offset(size.width * 0.5f, size.height * 0.45f)
-                )
+                onDrawBehind {
+                    drawRect(brush = bgBrush)
+                    drawCircle(brush = subtleGlow, radius = cornerRadius, center = cornerCenter)
+                }
             }
     ) {
         content()
@@ -147,8 +223,7 @@ fun AmbientGlassBackground(
 }
 
 /**
- * Smooth, non-blocking app opening reveal (~390ms) combining crisp content settle
- * with concentric studio aperture emblem fade-out.
+ * Crisp, ultra-fast studio opening reveal (~320ms) featuring the new aperture reticle mark.
  */
 @Composable
 fun AppOpeningReveal(
@@ -164,13 +239,13 @@ fun AppOpeningReveal(
         launch {
             contentReveal.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
             )
         }
-        delay(150L)
+        delay(110L)
         overlayAlpha.animateTo(
             targetValue = 0f,
-            animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)
         )
         showOverlay = false
     }
@@ -181,77 +256,40 @@ fun AppOpeningReveal(
                 .fillMaxSize()
                 .graphicsLayer {
                     val p = contentReveal.value
-                    alpha = 0.2f + 0.8f * p
-                    val scaleVal = 0.965f + 0.035f * p
-                    scaleX = scaleVal
-                    scaleY = scaleVal
-                    translationY = (1f - p) * 20f
+                    alpha = 0.25f + 0.75f * p
+                    translationY = (1f - p) * 14f
                 }
         ) {
             content()
         }
 
         if (showOverlay) {
-            val logoScale = 1f + (1f - overlayAlpha.value) * 0.1f
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { alpha = overlayAlpha.value }
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(tokens.bgStart, tokens.bgEnd)
-                        )
-                    ),
+                    .background(tokens.bgStart),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp),
-                    modifier = Modifier.scale(logoScale)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Box(
-                            modifier = Modifier
-                                .size(92.dp)
-                                .background(
-                                    Brush.radialGradient(
-                                        listOf(tokens.accentStart.copy(alpha = 0.25f), Color.Transparent)
-                                    ),
-                                    CircleShape
-                                )
-                                .border(1.dp, tokens.glassBorderTop, CircleShape)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(66.dp)
-                                .background(
-                                    Brush.linearGradient(listOf(tokens.accentStart, tokens.accentEnd)),
-                                    RoundedCornerShape(21.dp)
-                                )
-                                .border(
-                                    1.dp,
-                                    Color.White.copy(alpha = 0.4f),
-                                    RoundedCornerShape(21.dp)
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Videocam,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(32.dp)
-                            )
-                        }
+                    modifier = Modifier.graphicsLayer {
+                        val s = 1f + (1f - overlayAlpha.value) * 0.06f
+                        scaleX = s
+                        scaleY = s
                     }
+                ) {
+                    DroidCamLogoMark(size = 76.dp, showBorder = true)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = "DroidCamX",
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.headlineSmall.copy(letterSpacing = (-0.4).sp),
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "PRO WEBCAM STUDIO",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "STUDIO WEBCAM",
+                            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -262,12 +300,12 @@ fun AppOpeningReveal(
 }
 
 /**
- * Frosted glass container with subtle vertical top sheen and specular hairline border.
+ * Clean flat-precision surface card with crisp 1dp hairline border.
  */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 20.dp,
+    cornerRadius: Dp = 16.dp,
     elevated: Boolean = false,
     accentBorder: Color? = null,
     onClick: (() -> Unit)? = null,
@@ -275,19 +313,9 @@ fun GlassCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val tokens = LocalDroidCamTokens.current
-    val shape = RoundedCornerShape(cornerRadius)
-    val baseFill = if (elevated) tokens.glassElevatedFill else tokens.glassFill
-    val surfaceBrush = Brush.verticalGradient(
-        colors = listOf(
-            if (elevated) tokens.glassHighlight else baseFill,
-            baseFill
-        )
-    )
-    val borderBrush = if (accentBorder != null) {
-        Brush.verticalGradient(listOf(accentBorder.copy(alpha = 0.72f), accentBorder.copy(alpha = 0.24f)))
-    } else {
-        Brush.verticalGradient(listOf(tokens.glassBorderTop, tokens.glassBorderBottom))
-    }
+    val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val fill = if (elevated) tokens.glassElevatedFill else tokens.glassFill
+    val borderColor = accentBorder?.copy(alpha = 0.65f) ?: tokens.glassBorderTop
 
     val clickableMod = if (onClick != null) {
         Modifier
@@ -300,47 +328,39 @@ fun GlassCard(
     Column(
         modifier = modifier
             .then(clickableMod)
-            .background(surfaceBrush, shape)
-            .border(width = 1.dp, brush = borderBrush, shape = shape)
+            .background(fill, shape)
+            .border(width = 1.dp, color = borderColor, shape = shape)
             .padding(contentPadding),
         content = content
     )
 }
 
 /**
- * Minimalist precision L-corner studio frame guides rendered inside the camera viewfinder.
+ * Minimalist precision L-corner viewfinder guide frame.
  */
 @Composable
 fun ViewfinderCornerFrame(
     isLive: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val tokens = LocalDroidCamTokens.current
     val frameColor by animateColorAsState(
-        targetValue = if (isLive) StatusEmerald.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.42f),
-        animationSpec = tween(250),
+        targetValue = if (isLive) StatusEmerald.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.36f),
+        animationSpec = tween(200),
         label = "reticle_color"
     )
     Canvas(modifier = modifier.fillMaxSize()) {
         val inset = 14.dp.toPx()
-        val arm = 16.dp.toPx()
-        val stroke = 2.dp.toPx()
+        val arm = 14.dp.toPx()
+        val stroke = 1.75.dp.toPx()
         val w = size.width
         val h = size.height
 
-        // Top-left
         drawLine(frameColor, Offset(inset, inset), Offset(inset + arm, inset), stroke, StrokeCap.Round)
         drawLine(frameColor, Offset(inset, inset), Offset(inset, inset + arm), stroke, StrokeCap.Round)
-
-        // Top-right
         drawLine(frameColor, Offset(w - inset - arm, inset), Offset(w - inset, inset), stroke, StrokeCap.Round)
         drawLine(frameColor, Offset(w - inset, inset), Offset(w - inset, inset + arm), stroke, StrokeCap.Round)
-
-        // Bottom-left
         drawLine(frameColor, Offset(inset, h - inset - arm), Offset(inset, h - inset), stroke, StrokeCap.Round)
         drawLine(frameColor, Offset(inset, h - inset), Offset(inset + arm, h - inset), stroke, StrokeCap.Round)
-
-        // Bottom-right
         drawLine(frameColor, Offset(w - inset - arm, h - inset), Offset(w - inset, h - inset), stroke, StrokeCap.Round)
         drawLine(frameColor, Offset(w - inset, h - inset - arm), Offset(w - inset, h - inset), stroke, StrokeCap.Round)
     }
@@ -360,20 +380,9 @@ fun StatusPulseBadge(
             StreamConnectionState.DISCOVERING,
             StreamConnectionState.RECONNECTING -> StatusAmber
             StreamConnectionState.ERROR -> StatusCoral
-            StreamConnectionState.IDLE -> Color.White.copy(alpha = 0.78f)
+            StreamConnectionState.IDLE -> Color.White.copy(alpha = 0.65f)
         },
         label = "status_color"
-    )
-
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(750, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse_alpha"
     )
 
     val isAnimated = connectionState != StreamConnectionState.IDLE &&
@@ -381,24 +390,42 @@ fun StatusPulseBadge(
 
     Surface(
         modifier = modifier,
-        shape = CircleShape,
+        shape = RoundedCornerShape(8.dp),
         color = tokens.hudFill,
         border = BorderStroke(1.dp, tokens.hudBorder)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .alpha(if (isAnimated) pulseAlpha else 1f)
-                    .background(dotColor, CircleShape)
-            )
+            if (isAnimated) {
+                val infiniteTransition = rememberInfiniteTransition(label = "pulse")
+                val pulseAlpha by infiniteTransition.animateFloat(
+                    initialValue = 0.35f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(700, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "pulse_alpha"
+                )
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .graphicsLayer { alpha = pulseAlpha }
+                        .background(dotColor, CircleShape)
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .background(dotColor, CircleShape)
+                )
+            }
             Text(
-                text = "${connectionState.label.uppercase()} • ${mode.label}",
-                style = MaterialTheme.typography.labelMedium,
+                text = "${connectionState.label.uppercase()} · ${mode.label.uppercase()}",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = Color.White
             )
         }
@@ -406,7 +433,7 @@ fun StatusPulseBadge(
 }
 
 /**
- * Animated sliding pill selector for Wi-Fi, USB, and Bluetooth modes.
+ * Razor-sharp segmented selector for Wi-Fi, USB, and Bluetooth modes.
  */
 @Composable
 fun ConnectionModeSelector(
@@ -415,8 +442,8 @@ fun ConnectionModeSelector(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalDroidCamTokens.current
-    val outerShape = RoundedCornerShape(18.dp)
-    val pillShape = RoundedCornerShape(14.dp)
+    val outerShape = RoundedCornerShape(13.dp)
+    val pillShape = RoundedCornerShape(10.dp)
     val selectedIdx = ConnectionMode.entries.indexOf(selectedMode).coerceAtLeast(0)
 
     BoxWithConstraints(
@@ -424,38 +451,31 @@ fun ConnectionModeSelector(
             .fillMaxWidth()
             .clip(outerShape)
             .background(tokens.glassFill, outerShape)
-            .border(
-                1.dp,
-                Brush.verticalGradient(listOf(tokens.glassBorderTop, tokens.glassBorderBottom)),
-                outerShape
-            )
-            .padding(4.dp)
+            .border(1.dp, tokens.glassBorderTop, outerShape)
+            .padding(3.dp)
     ) {
         val segmentWidth = maxWidth / ConnectionMode.entries.size
-        val indicatorOffset by animateDpAsState(
-            targetValue = segmentWidth * selectedIdx,
+        val indicatorIndex by animateFloatAsState(
+            targetValue = selectedIdx.toFloat(),
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMediumLow
+                stiffness = Spring.StiffnessMedium
             ),
-            label = "mode_pill_offset"
+            label = "mode_pill_index"
         )
 
         Box(
             modifier = Modifier
-                .offset(x = indicatorOffset)
                 .width(segmentWidth)
                 .height(48.dp)
-                .background(
-                    Brush.horizontalGradient(listOf(tokens.accentStart, tokens.accentEnd)),
-                    pillShape
-                )
-                .border(1.dp, Color.White.copy(alpha = 0.25f), pillShape)
+                .graphicsLayer {
+                    translationX = size.width * indicatorIndex
+                }
+                .background(if (tokens.isDark) Color(0xFF262A34) else MaterialTheme.colorScheme.onBackground, pillShape)
+                .border(1.dp, if (tokens.isDark) Color(0xFF363C49) else Color.Transparent, pillShape)
         )
 
-        Row(
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        Row(modifier = Modifier.fillMaxWidth()) {
             ConnectionMode.entries.forEach { mode ->
                 val selected = mode == selectedMode
                 val icon: ImageVector = when (mode) {
@@ -464,8 +484,12 @@ fun ConnectionModeSelector(
                     ConnectionMode.BLUETOOTH -> Icons.Rounded.Bluetooth
                 }
                 val contentTint by animateColorAsState(
-                    targetValue = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                    animationSpec = tween(180),
+                    targetValue = when {
+                        selected && tokens.isDark -> Color.White
+                        selected && !tokens.isDark -> Color.White
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = tween(160),
                     label = "mode_tint_${mode.name}"
                 )
                 Box(
@@ -484,8 +508,8 @@ fun ConnectionModeSelector(
                         Icon(
                             imageVector = icon,
                             contentDescription = mode.label,
-                            tint = contentTint,
-                            modifier = Modifier.size(17.dp)
+                            tint = if (selected) tokens.accentStart else contentTint,
+                            modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = mode.label,
@@ -499,6 +523,9 @@ fun ConnectionModeSelector(
     }
 }
 
+/**
+ * Clean solid Signal Vermilion primary camera trigger (zero generic blue-purple gradients).
+ */
 @Composable
 fun GradientPrimaryButton(
     text: String,
@@ -509,52 +536,47 @@ fun GradientPrimaryButton(
     testTag: String = "primary_action_button"
 ) {
     val tokens = LocalDroidCamTokens.current
+    val fillColor by animateColorAsState(
+        targetValue = if (isActiveStreaming) StatusCoral else tokens.accentStart,
+        animationSpec = tween(180),
+        label = "primary_btn_fill"
+    )
     val scale by animateFloatAsState(
-        targetValue = if (isActiveStreaming) 0.99f else 1f,
+        targetValue = if (isActiveStreaming) 0.992f else 1f,
         animationSpec = spring(),
         label = "btn_scale"
     )
-
-    val gradient = if (isActiveStreaming) {
-        Brush.horizontalGradient(listOf(StatusCoral, StatusCoralDeep))
-    } else {
-        Brush.horizontalGradient(listOf(tokens.accentStart, tokens.accentEnd))
-    }
+    val shape = remember { RoundedCornerShape(13.dp) }
 
     Button(
         onClick = onClick,
         modifier = modifier
-            .scale(scale)
-            .height(54.dp)
-            .testTag(testTag),
-        shape = RoundedCornerShape(17.dp),
-        contentPadding = PaddingValues(0.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(gradient, RoundedCornerShape(17.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(17.dp))
-                .padding(horizontal = 20.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
-                )
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = Color.White
-                )
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
             }
+            .height(52.dp)
+            .testTag(testTag),
+        shape = shape,
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = fillColor, contentColor = Color.White),
+        contentPadding = PaddingValues(horizontal = 20.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = Color.White
+            )
         }
     }
 }
@@ -577,17 +599,22 @@ fun CameraPreviewSurface(
 
     LaunchedEffect(focusReticle) {
         if (focusReticle != null) {
-            delay(1400L)
+            delay(1300L)
             focusReticle = null
         }
     }
 
+    val latestZoom by rememberUpdatedState(currentZoom)
+    val latestMinZoom by rememberUpdatedState(minZoom)
+    val latestMaxZoom by rememberUpdatedState(maxZoom)
+    val latestOnPinchZoom by rememberUpdatedState(onPinchZoom)
+
     Box(
         modifier = modifier
-            .pointerInput(currentZoom, minZoom, maxZoom) {
+            .pointerInput(Unit) {
                 detectTransformGestures { _, _, zoom, _ ->
                     if (zoom != 1f) {
-                        onPinchZoom((currentZoom * zoom).coerceIn(minZoom, maxZoom))
+                        latestOnPinchZoom((latestZoom * zoom).coerceIn(latestMinZoom, latestMaxZoom))
                     }
                 }
             }
@@ -623,7 +650,7 @@ fun CameraPreviewSurface(
                     .border(
                         width = 6.dp,
                         brush = Brush.radialGradient(
-                            colors = listOf(Color.Transparent, tokens.accentEnd.copy(alpha = 0.28f))
+                            colors = listOf(Color.Transparent, tokens.accentStart.copy(alpha = 0.25f))
                         ),
                         shape = RoundedCornerShape(0.dp)
                     )
@@ -641,12 +668,12 @@ fun CameraPreviewSurface(
                     modifier = Modifier
                         .offset {
                             IntOffset(
-                                (pt.first - 26.dp.toPx()).roundToInt(),
-                                (pt.second - 26.dp.toPx()).roundToInt()
+                                (pt.first - 24.dp.toPx()).roundToInt(),
+                                (pt.second - 24.dp.toPx()).roundToInt()
                             )
                         }
-                        .size(52.dp)
-                        .border(2.dp, tokens.accentStart, CircleShape)
+                        .size(48.dp)
+                        .border(1.5.dp, tokens.accentStart, RoundedCornerShape(8.dp))
                 )
             }
         }
@@ -663,23 +690,29 @@ fun TelemetryChip(
     val tokens = LocalDroidCamTokens.current
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(7.dp),
         color = tokens.hudFill,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.36f))
+        border = BorderStroke(1.dp, tokens.hudBorder)
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Row(
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .size(4.5.dp)
+                    .background(accentColor, CircleShape)
+            )
             Text(
                 text = value,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = Color.White
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.72f)
+                color = Color.White.copy(alpha = 0.58f)
             )
         }
     }
@@ -693,7 +726,7 @@ fun ThemeOptionChip(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalDroidCamTokens.current
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(10.dp)
     val swatch = themeSwatchColor(preference)
 
     Row(
@@ -701,24 +734,24 @@ fun ThemeOptionChip(
             .minimumInteractiveComponentSize()
             .clip(shape)
             .background(
-                if (selected) tokens.accentStart.copy(alpha = 0.16f) else tokens.glassElevatedFill,
+                if (selected) tokens.accentStart.copy(alpha = 0.14f) else tokens.glassFill,
                 shape
             )
             .border(
-                width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) tokens.accentStart else tokens.glassBorderBottom,
+                width = 1.dp,
+                color = if (selected) tokens.accentStart else tokens.glassBorderTop,
                 shape = shape
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 11.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(15.dp)
+                .size(12.dp)
                 .background(swatch, CircleShape)
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), CircleShape)
+                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
         )
         Text(
             text = preference.displayName,
@@ -728,9 +761,6 @@ fun ThemeOptionChip(
     }
 }
 
-/**
- * Miniature frosted glass palette card showing an authentic preview of each theme.
- */
 @Composable
 fun ThemePreviewTile(
     preference: ThemePreference,
@@ -743,7 +773,7 @@ fun ThemePreviewTile(
         buildThemeTokens(preference, systemDark)
     }
     val activeTokens = LocalDroidCamTokens.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(12.dp)
 
     Column(
         modifier = modifier
@@ -751,43 +781,35 @@ fun ThemePreviewTile(
             .clip(shape)
             .background(activeTokens.glassFill, shape)
             .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) activeTokens.accentStart else activeTokens.glassBorderBottom,
+                width = if (selected) 1.5.dp else 1.dp,
+                color = if (selected) activeTokens.accentStart else activeTokens.glassBorderTop,
                 shape = shape
             )
             .clickable(onClick = onClick)
             .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Miniature glass preview window
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(42.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(previewTokens.bgStart, previewTokens.bgEnd)
-                    )
-                )
-                .border(1.dp, previewTokens.glassBorderBottom, RoundedCornerShape(10.dp))
+                .height(38.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(previewTokens.bgStart)
+                .border(1.dp, previewTokens.glassBorderTop, RoundedCornerShape(8.dp))
                 .padding(6.dp)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(0.72f)
                     .fillMaxHeight()
-                    .background(previewTokens.glassElevatedFill, RoundedCornerShape(6.dp))
-                    .border(0.8.dp, previewTokens.glassBorderTop, RoundedCornerShape(6.dp))
+                    .background(previewTokens.glassElevatedFill, RoundedCornerShape(5.dp))
+                    .border(0.8.dp, previewTokens.glassBorderTop, RoundedCornerShape(5.dp))
             )
             Box(
                 modifier = Modifier
-                    .size(14.dp)
+                    .size(11.dp)
                     .align(Alignment.CenterEnd)
-                    .background(
-                        Brush.linearGradient(listOf(previewTokens.accentStart, previewTokens.accentEnd)),
-                        CircleShape
-                    )
+                    .background(previewTokens.accentStart, CircleShape)
             )
         }
 
@@ -804,7 +826,7 @@ fun ThemePreviewTile(
             if (selected) {
                 Box(
                     modifier = Modifier
-                        .size(18.dp)
+                        .size(16.dp)
                         .background(activeTokens.accentStart, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
@@ -812,7 +834,7 @@ fun ThemePreviewTile(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = "Selected",
                         tint = Color.White,
-                        modifier = Modifier.size(12.dp)
+                        modifier = Modifier.size(11.dp)
                     )
                 }
             }

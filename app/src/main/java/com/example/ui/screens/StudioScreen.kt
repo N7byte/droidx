@@ -351,11 +351,11 @@ private fun StudioHeaderBar(
             DroidCamLogoMark(size = 34.dp, showBorder = true)
             Column {
                 Text(
-                    text = "DroidCamX",
+                    text = "LensLink",
                     style = MaterialTheme.typography.titleLarge
                 )
                 Text(
-                    text = "STUDIO WEBCAM",
+                    text = "WEBCAM STUDIO",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

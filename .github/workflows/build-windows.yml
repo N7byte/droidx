@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "windows-desktop/**"
+      - ".github/workflows/build-windows.yml"
 
 jobs:
   build:
@@ -19,7 +20,7 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
-      - name: Publish DroidCamX.Desktop.exe
+      - name: Restore & Publish LensLink.exe
         run: >
           dotnet publish windows-desktop/src/DroidCamX.Desktop/DroidCamX.Desktop.csproj
           -c Release -r win-x64 --self-contained true
@@ -42,15 +43,16 @@ jobs:
         run: |
           Get-ChildItem -Path windows-desktop -Recurse -Filter "DroidCamX.VirtualCamSource.dll" |
             Select-Object -First 1 |
-            ForEach-Object { Copy-Item $_.FullName dist/ }
+            ForEach-Object { Copy-Item $_.FullName dist/ -Force }
 
-      - name: Bundle Android ADB platform-tools (optional)
-        continue-on-error: true
+      - name: Bundle Android ADB platform-tools
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
           $zip = "$env:TEMP\platform-tools.zip"
           $out = "$env:TEMP\platform-tools-extract"
-          Invoke-WebRequest -Uri "https://dl.google.com/android/repository/platform-tools-latest-windows.zip" -OutFile $zip
+          Invoke-WebRequest -Uri "https://dl.google.com/android/repository/platform-tools-latest-windows.zip" -OutFile $zip -MaximumRetryCount 3
           Expand-Archive -Path $zip -DestinationPath $out -Force
           New-Item -ItemType Directory -Force -Path dist/adb | Out-Null
           foreach ($f in @("adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll")) {
@@ -58,9 +60,9 @@ jobs:
             if (Test-Path $src) { Copy-Item $src dist/adb/ -Force }
           }
 
-      - name: Upload build
+      - name: Upload LensLink Windows build
         uses: actions/upload-artifact@v4
         with:
-          name: DroidCamX-Windows
+          name: LensLink-Windows
           path: dist/
           if-no-files-found: error

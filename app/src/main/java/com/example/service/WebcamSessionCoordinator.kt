@@ -312,7 +312,7 @@ class WebcamSessionCoordinator(private val appContext: Context) {
                     _session.update {
                         it.copy(
                             connectionState = StreamConnectionState.DISCOVERING,
-                            statusDetail = "Scanning Wi-Fi for DroidCamX Desktop…",
+                            statusDetail = "Scanning Wi-Fi for LensLink Desktop…",
                             banner = WebcamUiBanner(
                                 "No PC selected yet. Open Connect to scan QR or enter PC IP.",
                                 isWarning = true
@@ -495,7 +495,7 @@ class WebcamSessionCoordinator(private val appContext: Context) {
                     reason.contains("Failed to connect", ignoreCase = true) ||
                         reason.contains("ECONNREFUSED", ignoreCase = true) ||
                         reason.contains("timeout", ignoreCase = true) ->
-                        "Cannot reach $host:$port. Check same Wi-Fi, Windows Firewall (TCP 47471), and DroidCamX Desktop is open."
+                        "Cannot reach $host:$port. Check same Wi-Fi, Windows Firewall (TCP 47471), and LensLink Desktop is open."
                     else -> reason
                 }
                 if (willRetry) {

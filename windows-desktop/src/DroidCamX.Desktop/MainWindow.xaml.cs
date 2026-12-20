@@ -23,7 +23,7 @@ public partial class MainWindow : Window
         System.Drawing.Icon trayIconAsset = System.Drawing.SystemIcons.Application;
         try
         {
-            var icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "droidcamx.ico");
+            var icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "lenslink.ico");
             if (File.Exists(icoPath))
             {
                 trayIconAsset = new System.Drawing.Icon(icoPath);
@@ -38,12 +38,12 @@ public partial class MainWindow : Window
 
         _trayIcon = new WinForms.NotifyIcon
         {
-            Text = "DroidCamX Studio",
+            Text = "LensLink Studio",
             Icon = trayIconAsset,
             Visible = true
         };
         var menu = new WinForms.ContextMenuStrip();
-        menu.Items.Add("Open DroidCamX Studio", null, (_, _) => RestoreFromTray());
+        menu.Items.Add("Open LensLink Studio", null, (_, _) => RestoreFromTray());
         menu.Items.Add("Start / Stop Virtual Camera", null, (_, _) => Dispatcher.Invoke(() => _vm.TryToggleVirtualCamera()));
         menu.Items.Add("Exit", null, (_, _) =>
         {

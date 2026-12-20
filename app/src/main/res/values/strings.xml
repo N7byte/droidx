@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">DroidCamX</string>
+    <string name="app_name">LensLink</string>
 
     <!-- Navigation & Screen Titles -->
     <string name="nav_studio">Studio</string>
@@ -34,13 +34,13 @@
 
     <!-- Notifications -->
     <string name="fgs_channel_name">Webcam Streaming</string>
-    <string name="fgs_channel_desc">Keeps DroidCamX camera and audio streaming active in the background.</string>
-    <string name="fgs_notification_title">DroidCamX Live</string>
+    <string name="fgs_channel_desc">Keeps LensLink camera and audio streaming active in the background.</string>
+    <string name="fgs_notification_title">LensLink Live</string>
     <string name="fgs_notification_stop">Stop</string>
 
     <!-- Permissions -->
     <string name="perm_camera_title">Camera Access Required</string>
-    <string name="perm_camera_body">DroidCamX needs access to your camera to stream live video to your Windows PC and scan desktop pairing QR codes.</string>
+    <string name="perm_camera_body">LensLink needs access to your camera to stream live video to your Windows PC and scan desktop pairing QR codes.</string>
     <string name="perm_grant_camera">Grant Camera Permission</string>
     <string name="perm_bluetooth_body">Allow nearby Bluetooth permissions to discover and remote-control your paired Windows PC.</string>
 

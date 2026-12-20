@@ -3,36 +3,62 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <!-- Matte Graphite & Signal Vermilion Pro Studio Palette -->
-        <SolidColorBrush x:Key="BgPrimary" Color="#0B0C0E"/>
-        <SolidColorBrush x:Key="BgSurface" Color="#101216"/>
-        <SolidColorBrush x:Key="BgCard" Color="#15181E"/>
-        <SolidColorBrush x:Key="BgElevated" Color="#1C2028"/>
-        <SolidColorBrush x:Key="BorderHairline" Color="#242934"/>
-        <SolidColorBrush x:Key="BorderStrong" Color="#323846"/>
-        <SolidColorBrush x:Key="AccentSignal" Color="#FF5A2C"/>
-        <SolidColorBrush x:Key="AccentSignalHover" Color="#FF6D44"/>
-        <SolidColorBrush x:Key="AccentSignalPressed" Color="#E0481D"/>
-        <SolidColorBrush x:Key="StatusEmerald" Color="#22C55E"/>
-        <SolidColorBrush x:Key="StatusAmber" Color="#F59E0B"/>
-        <SolidColorBrush x:Key="StatusCoral" Color="#EF4444"/>
-        <SolidColorBrush x:Key="TextPrimary" Color="#F4F5F7"/>
-        <SolidColorBrush x:Key="TextSecondary" Color="#8E95A2"/>
-        <SolidColorBrush x:Key="TextMuted" Color="#5F6673"/>
+        <!-- Pearl White Glass & Electric Cobalt Palette -->
+        <SolidColorBrush x:Key="BgPrimary" Color="#F2F6FC"/>
+        <SolidColorBrush x:Key="BgSurface" Color="#BFFFFFFF"/>
+        <SolidColorBrush x:Key="BgCard" Color="#DDFFFFFF"/>
+        <SolidColorBrush x:Key="BgElevated" Color="#F2FFFFFF"/>
+        <SolidColorBrush x:Key="BgControl" Color="#FFFFFFFF"/>
+        <SolidColorBrush x:Key="BorderHairline" Color="#D4DFEE"/>
+        <SolidColorBrush x:Key="BorderStrong" Color="#B6C6DF"/>
+        <SolidColorBrush x:Key="BorderSpecular" Color="#FFFFFFFF"/>
+        <SolidColorBrush x:Key="AccentCobalt" Color="#2563EB"/>
+        <SolidColorBrush x:Key="AccentCyan" Color="#0EA5E9"/>
+        <SolidColorBrush x:Key="AccentHover" Color="#1D4ED8"/>
+        <SolidColorBrush x:Key="AccentPressed" Color="#1E40AF"/>
+        <SolidColorBrush x:Key="AccentSoft" Color="#E6EFFD"/>
+        <SolidColorBrush x:Key="StatusEmerald" Color="#059669"/>
+        <SolidColorBrush x:Key="StatusAmber" Color="#D97706"/>
+        <SolidColorBrush x:Key="StatusCoral" Color="#DC2626"/>
+        <SolidColorBrush x:Key="TextPrimary" Color="#0F172A"/>
+        <SolidColorBrush x:Key="TextSecondary" Color="#475569"/>
+        <SolidColorBrush x:Key="TextMuted" Color="#64748B"/>
+
+        <LinearGradientBrush x:Key="PrimaryAccentGradient" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#2563EB" Offset="0"/>
+            <GradientStop Color="#0EA5E9" Offset="1"/>
+        </LinearGradientBrush>
+
+        <LinearGradientBrush x:Key="PrimaryAccentHoverGradient" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#1D4ED8" Offset="0"/>
+            <GradientStop Color="#0284C7" Offset="1"/>
+        </LinearGradientBrush>
+
+        <LinearGradientBrush x:Key="WindowGlassBackdrop" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#F7FAFF" Offset="0"/>
+            <GradientStop Color="#ECF2FB" Offset="0.52"/>
+            <GradientStop Color="#E3ECF9" Offset="1"/>
+        </LinearGradientBrush>
+
+        <LinearGradientBrush x:Key="GlassCardBorder" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#FFFFFFFF" Offset="0"/>
+            <GradientStop Color="#CFDCEF" Offset="1"/>
+        </LinearGradientBrush>
 
         <!-- Section Micro Label -->
         <Style x:Key="SectionLabel" TargetType="TextBlock">
             <Setter Property="FontSize" Value="10.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
-            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="Margin" Value="2,0,0,7"/>
         </Style>
 
-        <!-- Primary Vermilion Action Button -->
+        <!-- Primary Cobalt-Cyan Glass Action Button -->
         <Style x:Key="PrimaryButton" TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource AccentSignal}"/>
+            <Setter Property="Background" Value="{StaticResource PrimaryAccentGradient}"/>
             <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="BorderBrush" Value="#55FFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="16,9"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -42,16 +68,21 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="border"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="8"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10"
                                 Padding="{TemplateBinding Padding}">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="14" ShadowDepth="3" Direction="270" Opacity="0.20" Color="#2563EB"/>
+                            </Border.Effect>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="{StaticResource AccentSignalHover}"/>
+                                <Setter TargetName="border" Property="Background" Value="{StaticResource PrimaryAccentHoverGradient}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="{StaticResource AccentSignalPressed}"/>
+                                <Setter TargetName="border" Property="Background" Value="{StaticResource AccentPressed}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="border" Property="Opacity" Value="0.45"/>
@@ -62,13 +93,13 @@
             </Setter>
         </Style>
 
-        <!-- Secondary Hairline Button -->
+        <!-- Secondary Frosted White Glass Button -->
         <Style x:Key="SecondaryButton" TargetType="Button">
             <Setter Property="Background" Value="{StaticResource BgElevated}"/>
             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
             <Setter Property="BorderBrush" Value="{StaticResource BorderHairline}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="Padding" Value="13,8"/>
             <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -79,17 +110,18 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8"
+                                CornerRadius="10"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#232833"/>
+                                <Setter TargetName="border" Property="Background" Value="#FFFFFF"/>
                                 <Setter TargetName="border" Property="BorderBrush" Value="{StaticResource BorderStrong}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#191C24"/>
+                                <Setter TargetName="border" Property="Background" Value="{StaticResource AccentSoft}"/>
+                                <Setter TargetName="border" Property="BorderBrush" Value="{StaticResource AccentCobalt}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="border" Property="Opacity" Value="0.45"/>
@@ -100,43 +132,52 @@
             </Setter>
         </Style>
 
-        <!-- Compact Studio Tool Button -->
+        <!-- Compact Frosted Studio Tool Button -->
         <Style x:Key="ToolButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="Padding" Value="11,7"/>
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Background" Value="{StaticResource BgCard}"/>
+            <Setter Property="Background" Value="#F0FFFFFF"/>
         </Style>
 
-        <!-- Minimal Dark Toggle Switch (CheckBox) -->
+        <!-- Crisp White-Glass Toggle Switch (zero right-edge clipping) -->
         <Style x:Key="ModernToggle" TargetType="CheckBox">
             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
             <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Margin" Value="0,5"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
-                        <DockPanel LastChildFill="True">
-                            <Border x:Name="track"
-                                    DockPanel.Dock="Right"
-                                    Width="34" Height="18"
-                                    CornerRadius="9"
-                                    Background="#242934"
-                                    VerticalAlignment="Center"
-                                    Margin="10,0,0,0">
-                                <Ellipse x:Name="thumb"
-                                         Width="12" Height="12"
-                                         Fill="#94A3B8"
-                                         HorizontalAlignment="Left"
-                                         Margin="3,0,0,0"/>
-                            </Border>
-                            <ContentPresenter VerticalAlignment="Center"
+                        <Grid Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ContentPresenter Grid.Column="0"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,10,0"
                                               RecognizesAccessKey="True"/>
-                        </DockPanel>
+                            <Border x:Name="track"
+                                    Grid.Column="1"
+                                    Width="36" Height="20"
+                                    CornerRadius="10"
+                                    Background="#CBD5E1"
+                                    VerticalAlignment="Center">
+                                <Ellipse x:Name="thumb"
+                                         Width="14" Height="14"
+                                         Fill="White"
+                                         HorizontalAlignment="Left"
+                                         Margin="3,0,0,0">
+                                    <Ellipse.Effect>
+                                        <DropShadowEffect BlurRadius="4" ShadowDepth="1" Direction="270" Opacity="0.18" Color="#0F172A"/>
+                                    </Ellipse.Effect>
+                                </Ellipse>
+                            </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="track" Property="Background" Value="{StaticResource AccentSignal}"/>
-                                <Setter TargetName="thumb" Property="Fill" Value="White"/>
+                                <Setter TargetName="track" Property="Background" Value="{StaticResource AccentCobalt}"/>
                                 <Setter TargetName="thumb" Property="HorizontalAlignment" Value="Right"/>
                                 <Setter TargetName="thumb" Property="Margin" Value="0,0,3,0"/>
                             </Trigger>
@@ -149,9 +190,9 @@
             </Setter>
         </Style>
 
-        <!-- Minimal Dark ComboBox -->
+        <!-- Clean Frosted White ComboBox -->
         <Style x:Key="ModernComboBox" TargetType="ComboBox">
-            <Setter Property="Background" Value="{StaticResource BgElevated}"/>
+            <Setter Property="Background" Value="#FFFFFFFF"/>
             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
             <Setter Property="BorderBrush" Value="{StaticResource BorderHairline}"/>
             <Setter Property="BorderThickness" Value="1"/>
@@ -169,17 +210,17 @@
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
                                         <Border x:Name="cbBorder"
-                                                Background="{StaticResource BgElevated}"
+                                                Background="#F5FFFFFF"
                                                 BorderBrush="{StaticResource BorderHairline}"
                                                 BorderThickness="1"
-                                                CornerRadius="8"
+                                                CornerRadius="9"
                                                 Padding="10,7"
                                                 TextElement.Foreground="{StaticResource TextPrimary}">
                                             <DockPanel>
                                                 <Path DockPanel.Dock="Right"
                                                       Data="M 0 0 L 4 4 L 8 0"
                                                       Stroke="{StaticResource TextSecondary}"
-                                                      StrokeThickness="1.5"
+                                                      StrokeThickness="1.6"
                                                       VerticalAlignment="Center"
                                                       Margin="8,1,0,0"/>
                                                 <ContentPresenter Content="{Binding SelectionBoxItem, RelativeSource={RelativeSource AncestorType=ComboBox}}"
@@ -190,6 +231,7 @@
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="cbBorder" Property="BorderBrush" Value="{StaticResource BorderStrong}"/>
+                                                <Setter TargetName="cbBorder" Property="Background" Value="#FFFFFF"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -201,12 +243,15 @@
                                    AllowsTransparency="True"
                                    Focusable="False"
                                    PopupAnimation="Fade">
-                                <Border Background="#181B22"
+                                <Border Background="#FAFFFFFF"
                                         BorderBrush="{StaticResource BorderStrong}"
                                         BorderThickness="1"
-                                        CornerRadius="8"
+                                        CornerRadius="10"
                                         Margin="0,4,0,0"
                                         MinWidth="{TemplateBinding ActualWidth}">
+                                    <Border.Effect>
+                                        <DropShadowEffect BlurRadius="16" ShadowDepth="4" Direction="270" Opacity="0.12" Color="#0F172A"/>
+                                    </Border.Effect>
                                     <ScrollViewer MaxHeight="220">
                                         <StackPanel IsItemsHost="True" Margin="4"/>
                                     </ScrollViewer>
@@ -228,17 +273,17 @@
                                 <ControlTemplate TargetType="ComboBoxItem">
                                     <Border x:Name="itemBorder"
                                             Background="{TemplateBinding Background}"
-                                            CornerRadius="6"
+                                            CornerRadius="7"
                                             Padding="{TemplateBinding Padding}">
                                         <ContentPresenter/>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsHighlighted" Value="True">
-                                            <Setter TargetName="itemBorder" Property="Background" Value="#252A35"/>
+                                            <Setter TargetName="itemBorder" Property="Background" Value="#EFF4FB"/>
                                         </Trigger>
                                         <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="itemBorder" Property="Background" Value="#2B211E"/>
-                                            <Setter Property="Foreground" Value="{StaticResource AccentSignal}"/>
+                                            <Setter TargetName="itemBorder" Property="Background" Value="{StaticResource AccentSoft}"/>
+                                            <Setter Property="Foreground" Value="{StaticResource AccentCobalt}"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -249,7 +294,6 @@
             </Setter>
         </Style>
 
-        <!-- Clean Boolean Visibility Converters -->
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
     </Application.Resources>
 </Application>

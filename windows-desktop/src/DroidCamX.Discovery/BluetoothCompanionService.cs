@@ -65,9 +65,14 @@ public sealed class BluetoothCompanionService : IDisposable
 
     public async Task SendRemoteControlAsync(RemoteControlPayload command)
     {
-        if (_writer == null) return;
-        var json = PairingCrypto.EncodeEnvelope(SignalTypes.RemoteControl, command);
-        await _writer.WriteLineAsync(json);
+        var writer = _writer;
+        if (writer == null) return;
+        try
+        {
+            var json = PairingCrypto.EncodeEnvelope(SignalTypes.RemoteControl, command);
+            await writer.WriteLineAsync(json);
+        }
+        catch { /* Bluetooth peer disconnected */ }
     }
 
     public void Stop()

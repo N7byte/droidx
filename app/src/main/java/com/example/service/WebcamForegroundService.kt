@@ -61,7 +61,7 @@ class WebcamForegroundService : Service() {
         super.onCreate()
         createNotificationChannel()
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-        wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DroidCamX::StreamWakeLock")
+        wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LensLink::StreamWakeLock")
             ?.apply { setReferenceCounted(false) }
     }
 

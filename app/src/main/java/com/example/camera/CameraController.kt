@@ -440,10 +440,10 @@ class CameraController(private val context: Context) {
         }
         val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(System.currentTimeMillis())
         val contentValues = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, "DroidCamX_$timestamp.jpg")
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "LensLink_$timestamp.jpg")
             put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/DroidCamX")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/LensLink")
             }
         }
         val outputOptions = ImageCapture.OutputFileOptions.Builder(
@@ -457,7 +457,7 @@ class CameraController(private val context: Context) {
             ContextCompat.getMainExecutor(context),
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
-                    val savedName = "Pictures/DroidCamX/DroidCamX_$timestamp.jpg"
+                    val savedName = "Pictures/LensLink/LensLink_$timestamp.jpg"
                     _state.update { it.copy(lastShutterSavedPath = savedName) }
                     onResult(true, savedName)
                 }

@@ -145,7 +145,7 @@ public static class PairingCrypto
 
     public static string BuildQrUri(string hostIp, int port, string token, string pcName, string fingerprint = "")
     {
-        return $"droidcamx://pair?host={Uri.EscapeDataString(hostIp)}" +
+        return $"lenslink://pair?host={Uri.EscapeDataString(hostIp)}" +
                $"&port={port}" +
                $"&token={Uri.EscapeDataString(token)}" +
                $"&name={Uri.EscapeDataString(pcName)}" +

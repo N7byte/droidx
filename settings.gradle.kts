@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "DroidCamX"
+rootProject.name = "LensLink"
 
 include(":app")

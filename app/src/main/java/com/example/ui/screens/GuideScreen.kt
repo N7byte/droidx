@@ -60,19 +60,19 @@ fun GuideScreen(
         listOf(
             FaqItem(
                 "Windows PC does not appear in Wi-Fi scan",
-                "Ensure both your Android phone and Windows PC are connected to the same Wi-Fi router (not guest isolation). Allow DroidCamX Desktop through Windows Defender Firewall for TCP port 47471 and UDP port 47470, or scan the QR code / enter the PC IP manually."
+                "Ensure both your Android phone and Windows PC are connected to the same Wi-Fi router (not guest isolation). Allow LensLink Desktop through Windows Defender Firewall for TCP port 47471 and UDP port 47470, or scan the QR code / enter the PC IP manually."
             ),
             FaqItem(
                 "Virtual camera not showing in Zoom, Meet, Teams, or OBS",
-                "On Windows 11 (Build 22000+), DroidCamX uses the native Media Foundation Virtual Camera API (MFCreateVirtualCamera). Click 'Start Virtual Camera' in DroidCamX Desktop first, then restart or refresh camera list in Zoom/OBS. On Windows 10, run the bundled DirectShow filter registration script as Administrator."
+                "On Windows 11 (Build 22000+), LensLink uses the native Media Foundation Virtual Camera API (MFCreateVirtualCamera). Click 'Start Virtual Camera' in LensLink Desktop first, then restart or refresh camera list in Zoom/OBS. On Windows 10, run the bundled DirectShow filter registration script as Administrator."
             ),
             FaqItem(
                 "USB ADB mode stays on 'Waiting for Windows'",
-                "Enable Developer Options and USB Debugging on Android, connect a data-capable USB cable, and accept the RSA debugging prompt on your phone. DroidCamX Desktop automatically invokes 'adb forward tcp:47472 tcp:47472'."
+                "Enable Developer Options and USB Debugging on Android, connect a data-capable USB cable, and accept the RSA debugging prompt on your phone. LensLink Desktop automatically downloads/uses ADB and forwards TCP port 47472."
             ),
             FaqItem(
                 "Why does Bluetooth switch to Wi-Fi or USB for video?",
-                "Bluetooth Classic RFCOMM has roughly 1–2 Mbps practical throughput, which cannot sustain low-latency 720p/1080p video. DroidCamX uses Bluetooth for fast device discovery and remote shutter/camera controls, then automatically upgrades video to Wi-Fi or USB."
+                "Bluetooth Classic RFCOMM has roughly 1–2 Mbps practical throughput, which cannot sustain low-latency 720p/1080p video. LensLink uses Bluetooth for fast device discovery and remote shutter/camera controls, then automatically upgrades video to Wi-Fi or USB."
             ),
             FaqItem(
                 "Phone gets warm during long 60 FPS streams",
@@ -95,7 +95,7 @@ fun GuideScreen(
                 }
             }
             Text(
-                text = if (isFirstTimeSetup) "Welcome to DroidCamX" else "Setup & Troubleshooting",
+                text = if (isFirstTimeSetup) "Welcome to LensLink" else "Setup & Troubleshooting",
                 style = MaterialTheme.typography.headlineMedium
             )
         }
@@ -108,7 +108,7 @@ fun GuideScreen(
             Column {
                 Image(
                     painter = painterResource(id = R.drawable.img_setup_hero),
-                    contentDescription = "DroidCamX desktop and smartphone setup",
+                    contentDescription = "LensLink desktop and smartphone setup",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -120,9 +120,9 @@ fun GuideScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text("3-Step Quick Start", style = MaterialTheme.typography.titleLarge)
-                    SetupStepRow("1. Launch DroidCamX Desktop on Windows 11/10.")
+                    SetupStepRow("1. Launch LensLink Desktop on Windows 11/10.")
                     SetupStepRow("2. Pair via QR code, automatic Wi-Fi discovery, or USB cable.")
-                    SetupStepRow("3. Click 'Start Virtual Camera' on Windows, then select 'DroidCamX Virtual Camera' in Zoom, Meet, Teams, Discord, or OBS.")
+                    SetupStepRow("3. Click 'Start Virtual Camera' on Windows, then select 'LensLink Virtual Camera' in Zoom, Meet, Teams, Discord, or OBS.")
                 }
             }
         }

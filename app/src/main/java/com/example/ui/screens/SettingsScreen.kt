@@ -64,7 +64,7 @@ fun SettingsScreen(
         // Visual Frosted Theme Picker
         SettingsSectionCard(title = "Appearance & Glass Theme", icon = Icons.Rounded.Palette) {
             Text(
-                text = "Preview and switch between Night, Light, Cream, Blush, Mint, or System.",
+                text = "Preview and switch between Pearl Glass, Obsidian, Cream, Blush, Mint, or System.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

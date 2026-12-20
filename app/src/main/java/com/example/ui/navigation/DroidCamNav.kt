@@ -269,7 +269,7 @@ private fun GlassyBottomBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(tokens.glassFill)
+            .background(tokens.glassElevatedFill)
     ) {
         Box(
             modifier = Modifier
@@ -281,15 +281,15 @@ private fun GlassyBottomBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+                .padding(horizontal = 12.dp, vertical = 7.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEach { item ->
                 val selected = currentDest?.hasRoute(item.route::class) == true
-                val itemShape = RoundedCornerShape(12.dp)
+                val itemShape = RoundedCornerShape(14.dp)
                 val bgTint by androidx.compose.animation.animateColorAsState(
-                    targetValue = if (selected) tokens.accentStart.copy(alpha = 0.12f) else Color.Transparent,
+                    targetValue = if (selected) tokens.accentStart.copy(alpha = 0.13f) else Color.Transparent,
                     animationSpec = tween(160),
                     label = "nav_bg_${item.label}"
                 )

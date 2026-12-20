@@ -96,19 +96,19 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * Crisp geometric DroidCamX aperture-reticle brand mark matching the launcher & Windows EXE icon.
- * Matte graphite tile with rounded white lens brackets, optical ring, and signal vermilion dot.
+ * Crisp geometric LensLink logo mark matching the launcher & Windows EXE icon.
+ * Frosted pearl-white rounded tile, electric cobalt frame, deep slate lens ring, and sky-cyan sensor dot.
  */
 @Composable
 fun DroidCamLogoMark(
     modifier: Modifier = Modifier,
     size: Dp = 36.dp,
-    tileColor: Color = Color(0xFF0F1115),
-    strokeColor: Color = Color(0xFFF4F5F7),
-    dotColor: Color = Color(0xFFFF5A2C),
+    tileColor: Color = Color(0xFFF4F7FB),
+    frameColor: Color = Color(0xFF2563EB),
+    ringColor: Color = Color(0xFF0F172A),
+    dotColor: Color = Color(0xFF0EA5E9),
     showBorder: Boolean = true
 ) {
-    val tokens = LocalDroidCamTokens.current
     Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
@@ -120,77 +120,46 @@ fun DroidCamLogoMark(
         )
         if (showBorder) {
             drawRoundRect(
-                color = if (tokens.isDark) Color(0xFF2B303B) else Color(0xFF2B303B).copy(alpha = 0.25f),
+                color = Color(0xFFCBD5E1).copy(alpha = 0.7f),
                 cornerRadius = CornerRadius(corner, corner),
-                style = Stroke(width = w * 0.032f)
+                style = Stroke(width = w * 0.03f)
             )
         }
 
-        val strokeW = w * 0.075f
-        val pad = w * 0.23f
-        val arm = w * 0.145f
-        val bracketStroke = Stroke(width = strokeW, cap = StrokeCap.Round, join = StrokeJoin.Round)
-
-        // Top-left bracket
-        drawPath(
-            path = Path().apply {
-                moveTo(pad, pad + arm)
-                lineTo(pad, pad)
-                lineTo(pad + arm, pad)
-            },
-            color = strokeColor,
-            style = bracketStroke
-        )
-        // Top-right bracket
-        drawPath(
-            path = Path().apply {
-                moveTo(w - pad - arm, pad)
-                lineTo(w - pad, pad)
-                lineTo(w - pad, pad + arm)
-            },
-            color = strokeColor,
-            style = bracketStroke
-        )
-        // Bottom-left bracket
-        drawPath(
-            path = Path().apply {
-                moveTo(pad, h - pad - arm)
-                lineTo(pad, h - pad)
-                lineTo(pad + arm, h - pad)
-            },
-            color = strokeColor,
-            style = bracketStroke
-        )
-        // Bottom-right bracket
-        drawPath(
-            path = Path().apply {
-                moveTo(w - pad - arm, h - pad)
-                lineTo(w - pad, h - pad)
-                lineTo(w - pad, h - pad - arm)
-            },
-            color = strokeColor,
-            style = bracketStroke
+        // Electric Cobalt rounded square lens housing
+        val inset = w * 0.19f
+        drawRoundRect(
+            color = frameColor,
+            topLeft = Offset(inset, inset),
+            size = Size(w - inset * 2f, h - inset * 2f),
+            cornerRadius = CornerRadius(w * 0.20f, w * 0.20f),
+            style = Stroke(width = w * 0.085f)
         )
 
-        // Lens ring
+        // Deep slate optical ring
         drawCircle(
-            color = strokeColor,
-            radius = w * 0.175f,
+            color = ringColor,
+            radius = w * 0.19f,
             center = Offset(w * 0.5f, h * 0.5f),
-            style = Stroke(width = strokeW)
+            style = Stroke(width = w * 0.078f)
         )
 
-        // Signal vermilion sensor dot
+        // Luminous sky-cyan center sensor dot
+        drawCircle(
+            color = dotColor.copy(alpha = 0.28f),
+            radius = w * 0.11f,
+            center = Offset(w * 0.5f, h * 0.5f)
+        )
         drawCircle(
             color = dotColor,
-            radius = w * 0.068f,
+            radius = w * 0.062f,
             center = Offset(w * 0.5f, h * 0.5f)
         )
     }
 }
 
 /**
- * Clean, understated matte studio canvas with whisper-subtle tonal vignette.
+ * Luminous frosted pearl-glass canvas with soft ambient sky/indigo light blooms (cached via drawWithCache).
  */
 @Composable
 fun AmbientGlassBackground(
@@ -205,16 +174,24 @@ fun AmbientGlassBackground(
                 val bgBrush = Brush.verticalGradient(
                     colors = listOf(tokens.bgStart, tokens.bgMid, tokens.bgEnd)
                 )
-                val cornerCenter = Offset(size.width * 0.92f, size.height * 0.06f)
-                val cornerRadius = size.maxDimension * 0.52f
-                val subtleGlow = Brush.radialGradient(
+                val topLeftCenter = Offset(size.width * 0.12f, size.height * 0.08f)
+                val topLeftRadius = size.maxDimension * 0.56f
+                val orbOne = Brush.radialGradient(
+                    colors = listOf(tokens.orbPrimary, Color.Transparent),
+                    center = topLeftCenter,
+                    radius = topLeftRadius
+                )
+                val bottomRightCenter = Offset(size.width * 0.90f, size.height * 0.72f)
+                val bottomRightRadius = size.maxDimension * 0.60f
+                val orbTwo = Brush.radialGradient(
                     colors = listOf(tokens.orbSecondary, Color.Transparent),
-                    center = cornerCenter,
-                    radius = cornerRadius
+                    center = bottomRightCenter,
+                    radius = bottomRightRadius
                 )
                 onDrawBehind {
                     drawRect(brush = bgBrush)
-                    drawCircle(brush = subtleGlow, radius = cornerRadius, center = cornerCenter)
+                    drawCircle(brush = orbOne, radius = topLeftRadius, center = topLeftCenter)
+                    drawCircle(brush = orbTwo, radius = bottomRightRadius, center = bottomRightCenter)
                 }
             }
     ) {
@@ -280,15 +257,15 @@ fun AppOpeningReveal(
                         scaleY = s
                     }
                 ) {
-                    DroidCamLogoMark(size = 76.dp, showBorder = true)
+                    DroidCamLogoMark(size = 80.dp, showBorder = true)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "DroidCamX",
+                            text = "LensLink",
                             style = MaterialTheme.typography.headlineSmall.copy(letterSpacing = (-0.4).sp),
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "STUDIO WEBCAM",
+                            text = "GLASS WEBCAM STUDIO",
                             style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -300,12 +277,12 @@ fun AppOpeningReveal(
 }
 
 /**
- * Clean flat-precision surface card with crisp 1dp hairline border.
+ * Frosted glass card with translucent pearl surface, specular top highlight, and crisp hairline border.
  */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 16.dp,
+    cornerRadius: Dp = 18.dp,
     elevated: Boolean = false,
     accentBorder: Color? = null,
     onClick: (() -> Unit)? = null,
@@ -314,8 +291,17 @@ fun GlassCard(
 ) {
     val tokens = LocalDroidCamTokens.current
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
-    val fill = if (elevated) tokens.glassElevatedFill else tokens.glassFill
-    val borderColor = accentBorder?.copy(alpha = 0.65f) ?: tokens.glassBorderTop
+    val fillBrush = remember(tokens.glassFill, tokens.glassElevatedFill, tokens.glassHighlight, elevated) {
+        val base = if (elevated) tokens.glassElevatedFill else tokens.glassFill
+        Brush.verticalGradient(colors = listOf(base, base.copy(alpha = (base.alpha * 0.90f).coerceAtLeast(0.55f))))
+    }
+    val borderBrush = remember(tokens.glassBorderTop, tokens.glassBorderBottom, accentBorder) {
+        if (accentBorder != null) {
+            Brush.verticalGradient(listOf(accentBorder.copy(alpha = 0.85f), accentBorder.copy(alpha = 0.45f)))
+        } else {
+            Brush.verticalGradient(listOf(tokens.glassBorderTop, tokens.glassBorderBottom))
+        }
+    }
 
     val clickableMod = if (onClick != null) {
         Modifier
@@ -328,8 +314,8 @@ fun GlassCard(
     Column(
         modifier = modifier
             .then(clickableMod)
-            .background(fill, shape)
-            .border(width = 1.dp, color = borderColor, shape = shape)
+            .background(fillBrush, shape)
+            .border(width = 1.dp, brush = borderBrush, shape = shape)
             .padding(contentPadding),
         content = content
     )
@@ -471,8 +457,15 @@ fun ConnectionModeSelector(
                 .graphicsLayer {
                     translationX = size.width * indicatorIndex
                 }
-                .background(if (tokens.isDark) Color(0xFF262A34) else MaterialTheme.colorScheme.onBackground, pillShape)
-                .border(1.dp, if (tokens.isDark) Color(0xFF363C49) else Color.Transparent, pillShape)
+                .background(
+                    if (tokens.isDark) tokens.accentStart.copy(alpha = 0.24f) else Color.White,
+                    pillShape
+                )
+                .border(
+                    1.dp,
+                    if (tokens.isDark) tokens.accentStart.copy(alpha = 0.55f) else tokens.accentStart.copy(alpha = 0.30f),
+                    pillShape
+                )
         )
 
         Row(modifier = Modifier.fillMaxWidth()) {
@@ -485,8 +478,7 @@ fun ConnectionModeSelector(
                 }
                 val contentTint by animateColorAsState(
                     targetValue = when {
-                        selected && tokens.isDark -> Color.White
-                        selected && !tokens.isDark -> Color.White
+                        selected -> tokens.accentStart
                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                     },
                     animationSpec = tween(160),
@@ -508,7 +500,7 @@ fun ConnectionModeSelector(
                         Icon(
                             imageVector = icon,
                             contentDescription = mode.label,
-                            tint = if (selected) tokens.accentStart else contentTint,
+                            tint = contentTint,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
@@ -524,7 +516,7 @@ fun ConnectionModeSelector(
 }
 
 /**
- * Clean solid Signal Vermilion primary camera trigger (zero generic blue-purple gradients).
+ * Luminous Electric Cobalt -> Sky Cyan frosted glass primary action button.
  */
 @Composable
 fun GradientPrimaryButton(
@@ -536,17 +528,19 @@ fun GradientPrimaryButton(
     testTag: String = "primary_action_button"
 ) {
     val tokens = LocalDroidCamTokens.current
-    val fillColor by animateColorAsState(
-        targetValue = if (isActiveStreaming) StatusCoral else tokens.accentStart,
-        animationSpec = tween(180),
-        label = "primary_btn_fill"
-    )
     val scale by animateFloatAsState(
         targetValue = if (isActiveStreaming) 0.992f else 1f,
         animationSpec = spring(),
         label = "btn_scale"
     )
-    val shape = remember { RoundedCornerShape(13.dp) }
+    val shape = remember { RoundedCornerShape(14.dp) }
+    val bgBrush = remember(isActiveStreaming, tokens.accentStart, tokens.accentEnd) {
+        if (isActiveStreaming) {
+            Brush.horizontalGradient(listOf(StatusCoral, Color(0xFFDC2626)))
+        } else {
+            Brush.horizontalGradient(listOf(tokens.accentStart, tokens.accentEnd))
+        }
+    }
 
     Button(
         onClick = onClick,
@@ -556,10 +550,13 @@ fun GradientPrimaryButton(
                 scaleY = scale
             }
             .height(52.dp)
+            .clip(shape)
+            .background(bgBrush, shape)
+            .border(1.dp, Color.White.copy(alpha = 0.28f), shape)
             .testTag(testTag),
         shape = shape,
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = fillColor, contentColor = Color.White),
+        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
         contentPadding = PaddingValues(horizontal = 20.dp)
     ) {
         Row(

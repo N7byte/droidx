@@ -218,7 +218,7 @@ private fun WifiConnectTab(
             Column(modifier = Modifier.weight(1f)) {
                 Text("Instant QR Pairing", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = "Scan the QR code in DroidCamX Desktop for encrypted pairing.",
+                    text = "Scan the QR code in LensLink Desktop for encrypted pairing.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -268,7 +268,7 @@ private fun WifiConnectTab(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(28.dp)
                 )
-                Text("Listening for DroidCamX Desktop on LAN…", style = MaterialTheme.typography.titleMedium)
+                Text("Listening for LensLink Desktop on LAN…", style = MaterialTheme.typography.titleMedium)
                 Text(
                     text = "Make sure your PC and phone are on the same Wi-Fi network, or connect manually below.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -434,7 +434,7 @@ private fun UsbConnectTab(
                 UsbCheckRow(
                     label = "Desktop ADB Link",
                     ok = usbStatus.desktopConnected,
-                    detail = if (usbStatus.desktopConnected) "Windows connected" else "Waiting for DroidCamX Desktop"
+                    detail = if (usbStatus.desktopConnected) "Windows connected" else "Waiting for LensLink Desktop"
                 )
 
                 Spacer(Modifier.height(4.dp))
@@ -472,7 +472,7 @@ private fun UsbConnectTab(
             Text("1. Open Android Settings → About phone → tap Build number 7 times.", style = MaterialTheme.typography.bodyMedium)
             Text("2. Go to System → Developer options → enable USB debugging.", style = MaterialTheme.typography.bodyMedium)
             Text("3. Connect USB cable and tap Always allow from this computer.", style = MaterialTheme.typography.bodyMedium)
-            Text("4. DroidCamX Desktop automatically forwards TCP port 47472 over ADB.", style = MaterialTheme.typography.bodyMedium)
+            Text("4. LensLink Desktop automatically forwards TCP port 47472 over ADB.", style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -556,7 +556,7 @@ private fun BluetoothConnectTab(
             }
             Text(
                 text = "Bluetooth pairs your Windows PC and sends remote shutter/camera controls. " +
-                    "For smooth HD video streaming, DroidCamX recommends Wi-Fi or USB.",
+                    "For smooth HD video streaming, LensLink recommends Wi-Fi or USB.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

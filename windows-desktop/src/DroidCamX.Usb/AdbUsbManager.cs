@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
+using System.Net.Http;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -11,10 +13,14 @@ public sealed record AdbDeviceInfo(string Serial, string State, string Model);
 
 public sealed class AdbUsbManager : IDisposable
 {
+    private const string PlatformToolsUrl = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(3) };
+
     private string? _adbPath;
     private ClientWebSocket? _ws;
     private CancellationTokenSource? _cts;
     private readonly SemaphoreSlim _sendLock = new(1, 1);
+    private readonly SemaphoreSlim _installLock = new(1, 1);
 
     public string? ResolvedAdbPath => _adbPath;
     public string? LastError { get; private set; }
@@ -28,6 +34,12 @@ public sealed class AdbUsbManager : IDisposable
         _adbPath = ResolveAdbExecutable(bundledAdbPath);
     }
 
+    private static string GetManagedPlatformToolsDir()
+    {
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return Path.Combine(localAppData, "LensLink", "platform-tools");
+    }
+
     private static string? ResolveAdbExecutable(string? explicitPath)
     {
         var candidates = new List<string>();
@@ -38,6 +50,9 @@ public sealed class AdbUsbManager : IDisposable
         candidates.Add(Path.Combine(baseDir, "adb", "adb.exe"));
         candidates.Add(Path.Combine(baseDir, "platform-tools", "adb.exe"));
         candidates.Add(Path.Combine(baseDir, "adb.exe"));
+
+        // Auto-downloaded managed copy (works even when only LensLink.exe is copied alone)
+        candidates.Add(Path.Combine(GetManagedPlatformToolsDir(), "adb.exe"));
 
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (!string.IsNullOrWhiteSpace(localAppData))
@@ -62,7 +77,6 @@ public sealed class AdbUsbManager : IDisposable
             if (File.Exists(path)) return path;
         }
 
-        // Check PATH explicitly so we know before spawning whether adb exists
         var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? "";
         foreach (var dir in pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
@@ -77,13 +91,91 @@ public sealed class AdbUsbManager : IDisposable
         return null;
     }
 
+    /// <summary>
+    /// Ensures adb.exe is available locally. If missing (e.g. standalone single-file LensLink.exe),
+    /// downloads Google's official Android Platform-Tools once into %LocalAppData%\LensLink\platform-tools.
+    /// </summary>
+    public async Task<bool> EnsureAdbAvailableAsync(Action<string>? onProgress = null, CancellationToken ct = default)
+    {
+        _adbPath ??= ResolveAdbExecutable(null);
+        if (!string.IsNullOrEmpty(_adbPath) && File.Exists(_adbPath))
+            return true;
+
+        await _installLock.WaitAsync(ct);
+        try
+        {
+            _adbPath ??= ResolveAdbExecutable(null);
+            if (!string.IsNullOrEmpty(_adbPath) && File.Exists(_adbPath))
+                return true;
+
+            LastError = null;
+            onProgress?.Invoke("Setting up USB driver (downloading official Android ADB once)…");
+
+            var targetDir = GetManagedPlatformToolsDir();
+            Directory.CreateDirectory(targetDir);
+            var tempZip = Path.Combine(Path.GetTempPath(), $"lenslink-platform-tools-{Guid.NewGuid():N}.zip");
+            var tempExtract = Path.Combine(Path.GetTempPath(), $"lenslink-adb-{Guid.NewGuid():N}");
+
+            try
+            {
+                using (var response = await Http.GetAsync(PlatformToolsUrl, HttpCompletionOption.ResponseHeadersRead, ct))
+                {
+                    response.EnsureSuccessStatusCode();
+                    await using var src = await response.Content.ReadAsStreamAsync(ct);
+                    await using var dst = File.Create(tempZip);
+                    await src.CopyToAsync(dst, ct);
+                }
+
+                onProgress?.Invoke("Extracting Android ADB tools…");
+                ZipFile.ExtractToDirectory(tempZip, tempExtract, overwriteFiles: true);
+
+                var sourceRoot = Path.Combine(tempExtract, "platform-tools");
+                if (!Directory.Exists(sourceRoot))
+                    sourceRoot = tempExtract;
+
+                foreach (var fileName in new[] { "adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll" })
+                {
+                    var srcFile = Path.Combine(sourceRoot, fileName);
+                    if (File.Exists(srcFile))
+                    {
+                        File.Copy(srcFile, Path.Combine(targetDir, fileName), overwrite: true);
+                    }
+                }
+
+                var installedAdb = Path.Combine(targetDir, "adb.exe");
+                if (!File.Exists(installedAdb))
+                {
+                    LastError = "Downloaded platform-tools archive did not contain adb.exe.";
+                    return false;
+                }
+
+                _adbPath = installedAdb;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LastError = $"Could not auto-setup ADB ({ex.Message}). Check internet or place adb.exe in an 'adb' folder next to LensLink.exe.";
+                return false;
+            }
+            finally
+            {
+                try { if (File.Exists(tempZip)) File.Delete(tempZip); } catch { }
+                try { if (Directory.Exists(tempExtract)) Directory.Delete(tempExtract, recursive: true); } catch { }
+            }
+        }
+        finally
+        {
+            _installLock.Release();
+        }
+    }
+
     public async Task<List<AdbDeviceInfo>> ListDevicesAsync(CancellationToken ct = default)
     {
         LastError = null;
         _adbPath ??= ResolveAdbExecutable(null);
         if (string.IsNullOrEmpty(_adbPath))
         {
-            LastError = "ADB (adb.exe) not found. Install Android Platform-Tools or place adb.exe inside an 'adb' folder next to DroidCamX.exe.";
+            LastError = "ADB (adb.exe) not found. Connect to the internet to auto-setup USB tools, or place adb.exe in an 'adb' folder next to LensLink.exe.";
             return new List<AdbDeviceInfo>();
         }
 
@@ -130,7 +222,7 @@ public sealed class AdbUsbManager : IDisposable
         _adbPath ??= ResolveAdbExecutable(null);
         if (string.IsNullOrEmpty(_adbPath))
         {
-            var msg = "ADB (adb.exe) not found. Install Android Platform-Tools or place adb.exe in the 'adb' folder next to DroidCamX.exe.";
+            var msg = "ADB (adb.exe) not found. Place adb.exe in the 'adb' folder next to LensLink.exe.";
             LastError = msg;
             ConnectionChanged?.Invoke(false, msg);
             return false;
@@ -138,7 +230,6 @@ public sealed class AdbUsbManager : IDisposable
 
         var serialArg = string.IsNullOrWhiteSpace(serial) ? "" : $"-s {serial} ";
 
-        // Forward Windows localhost:47472 -> Android 127.0.0.1:47472
         var (fwdExit, fwd) = await RunAdbAsync($"{serialArg}forward tcp:{ProtocolConstants.UsbAdbPort} tcp:{ProtocolConstants.UsbAdbPort}", ct);
         if (fwdExit != 0 || fwd.Contains("error:", StringComparison.OrdinalIgnoreCase))
         {
@@ -148,7 +239,6 @@ public sealed class AdbUsbManager : IDisposable
             return false;
         }
 
-        // Also attempt reverse port for WebRTC-over-ADB (optional — never fail USB forward if reverse fails)
         await RunAdbAsync($"{serialArg}reverse tcp:{ProtocolConstants.DefaultWsPort} tcp:{ProtocolConstants.DefaultWsPort}", ct);
 
         _cts = new CancellationTokenSource();
@@ -162,7 +252,7 @@ public sealed class AdbUsbManager : IDisposable
         }
         catch (Exception ex)
         {
-            var msg = $"ADB ready; open DroidCamX on phone and select USB mode ({ex.Message})";
+            var msg = $"ADB ready; open LensLink on your phone and select USB mode ({ex.Message})";
             LastError = msg;
             ConnectionChanged?.Invoke(false, msg);
             return false;
@@ -280,5 +370,6 @@ public sealed class AdbUsbManager : IDisposable
     {
         Disconnect();
         _sendLock.Dispose();
+        _installLock.Dispose();
     }
 }

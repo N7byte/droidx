@@ -4,52 +4,65 @@ using System.Runtime.InteropServices;
 namespace DroidCamX.VirtualCamera;
 
 /// <summary>
-/// Manages the Windows Virtual Camera lifecycle and feeds NV12 frames into the shared memory
-/// ring buffer consumed by the native Media Foundation IMFMediaSource COM DLL (Windows 11)
-/// or DirectShow Source Filter (Windows 10 compatibility mode).
+/// Manages the Windows Virtual Camera lifecycle and feeds NV12 frames into a reusable shared-memory
+/// buffer consumed by the native Media Foundation IMFMediaSource COM DLL (Windows 11)
+/// or DirectShow Source Filter (Windows 10).
 /// </summary>
 public sealed class VirtualCameraHost : IDisposable
 {
     public const string SharedMemoryName = @"Local\DroidCamX_VideoFrame_v1";
     public const string FrameReadyEventName = @"Local\DroidCamX_FrameReady_v1";
-    public const string CameraFriendlyName = "DroidCamX Virtual Camera";
+    public const string CameraFriendlyName = "LensLink Virtual Camera";
     public const string MediaSourceClsidString = "{8F42B910-6D3A-4F8B-9D21-7A65E3C4B102}";
 
     private const int HeaderSizeBytes = 32; // Magic(4), Width(4), Height(4), Stride(4), Seq(8), Timestamp(8)
     private const int MaxFrameBytes = 2560 * 1440 * 3 / 2; // Up to 1440p NV12
 
+    private readonly object _sync = new();
     private MemoryMappedFile? _mmf;
     private MemoryMappedViewAccessor? _accessor;
     private EventWaitHandle? _frameEvent;
     private IMFVirtualCamera? _mfVirtualCamera;
+    private byte[] _nv12Buffer = Array.Empty<byte>();
     private long _frameSequence;
 
     public bool IsRunning { get; private set; }
     public bool IsWindows11Native => Environment.OSVersion.Version.Build >= 22000;
     public string ActiveProviderMode => IsWindows11Native
-        ? "Windows 11 Media Foundation (MFCreateVirtualCamera)"
-        : "Windows 10 DirectShow Compatibility Bridge";
+        ? "Windows 11 Media Foundation"
+        : "Shared Memory Bridge (Win 10)";
 
     public void Start(int width = 1920, int height = 1080)
     {
-        if (IsRunning) return;
-
-        _mmf = MemoryMappedFile.CreateOrOpen(SharedMemoryName, HeaderSizeBytes + MaxFrameBytes);
-        _accessor = _mmf.CreateViewAccessor(0, HeaderSizeBytes + MaxFrameBytes);
-        _frameEvent = new EventWaitHandle(false, EventResetMode.AutoReset, FrameReadyEventName);
-
-        // Initialize header with target geometry
-        _accessor.Write(0, 0x44435831); // 'DCX1'
-        _accessor.Write(4, width);
-        _accessor.Write(8, height);
-        _accessor.Write(12, width);
-
-        if (IsWindows11Native)
+        lock (_sync)
         {
-            StartWindows11MediaFoundationVirtualCamera();
-        }
+            if (IsRunning) return;
 
-        IsRunning = true;
+            _mmf = MemoryMappedFile.CreateOrOpen(SharedMemoryName, HeaderSizeBytes + MaxFrameBytes);
+            _accessor = _mmf.CreateViewAccessor(0, HeaderSizeBytes + MaxFrameBytes);
+            _frameEvent = new EventWaitHandle(false, EventResetMode.AutoReset, FrameReadyEventName);
+
+            _accessor.Write(0, 0x44435831); // 'DCX1'
+            _accessor.Write(4, width);
+            _accessor.Write(8, height);
+            _accessor.Write(12, width);
+
+            if (IsWindows11Native)
+            {
+                try
+                {
+                    StartWindows11MediaFoundationVirtualCamera();
+                }
+                catch
+                {
+                    // Clean up handles before rethrowing so state stays consistent
+                    CleanupLocked();
+                    throw;
+                }
+            }
+
+            IsRunning = true;
+        }
     }
 
     private void StartWindows11MediaFoundationVirtualCamera()
@@ -75,72 +88,89 @@ public sealed class VirtualCameraHost : IDisposable
         else
         {
             throw new COMException(
-                "MFCreateVirtualCamera failed. Ensure DroidCamX.VirtualCamSource.dll is registered via regsvr32.",
+                "MFCreateVirtualCamera failed. Register DroidCamX.VirtualCamSource.dll via regsvr32.",
                 hr
             );
         }
     }
 
     /// <summary>
-    /// Converts an incoming BGRA frame from WebRTC/USB into NV12 and writes it atomically
-    /// to the shared memory buffer so Zoom, Google Meet, Teams, Discord, and OBS receive it.
+    /// Converts an incoming BGRA frame into NV12 using a reusable buffer (zero per-frame heap churn)
+    /// and writes it atomically to shared memory for Zoom, Meet, Teams, Discord, and OBS.
     /// </summary>
     public void PushBgraFrame(int width, int height, byte[] bgra)
     {
-        if (!IsRunning || _accessor == null || width <= 0 || height <= 0) return;
-
+        if (width <= 0 || height <= 0 || bgra == null) return;
         int nv12Size = width * height * 3 / 2;
-        if (nv12Size > MaxFrameBytes) return;
+        if (nv12Size <= 0 || nv12Size > MaxFrameBytes) return;
 
-        byte[] nv12 = ConvertBgraToNv12(width, height, bgra);
+        lock (_sync)
+        {
+            if (!IsRunning || _accessor == null) return;
 
-        _frameSequence++;
-        _accessor.Write(4, width);
-        _accessor.Write(8, height);
-        _accessor.Write(12, width);
-        _accessor.Write(16, _frameSequence);
-        _accessor.Write(24, DateTime.UtcNow.Ticks);
-        _accessor.WriteArray(HeaderSizeBytes, nv12, 0, nv12.Length);
+            if (_nv12Buffer.Length < nv12Size)
+            {
+                _nv12Buffer = new byte[nv12Size];
+            }
 
-        _frameEvent?.Set();
+            ConvertBgraToNv12(width, height, bgra, _nv12Buffer);
+
+            _frameSequence++;
+            _accessor.Write(4, width);
+            _accessor.Write(8, height);
+            _accessor.Write(12, width);
+            _accessor.Write(16, _frameSequence);
+            _accessor.Write(24, DateTime.UtcNow.Ticks);
+            _accessor.WriteArray(HeaderSizeBytes, _nv12Buffer, 0, nv12Size);
+
+            _frameEvent?.Set();
+        }
     }
 
-    private static byte[] ConvertBgraToNv12(int width, int height, byte[] bgra)
+    private static void ConvertBgraToNv12(int width, int height, byte[] bgra, byte[] nv12)
     {
         int ySize = width * height;
-        byte[] nv12 = new byte[ySize + ySize / 2];
-
         int uvIndex = ySize;
+        int totalBgra = bgra.Length;
+
         for (int j = 0; j < height; j++)
         {
+            int rowOffset = j * width;
+            bool evenRow = (j & 1) == 0;
             for (int i = 0; i < width; i++)
             {
-                int p = (j * width + i) * 4;
-                if (p + 2 >= bgra.Length) continue;
+                int p = (rowOffset + i) * 4;
+                if (p + 2 >= totalBgra) continue;
                 int b = bgra[p];
                 int g = bgra[p + 1];
                 int r = bgra[p + 2];
 
                 int y = ((66 * r + 129 * g + 25 * b + 128) >> 8) + 16;
-                nv12[j * width + i] = (byte)Math.Clamp(y, 0, 255);
+                nv12[rowOffset + i] = (byte)(y < 0 ? 0 : y > 255 ? 255 : y);
 
-                if ((j & 1) == 0 && (i & 1) == 0 && uvIndex + 1 < nv12.Length)
+                if (evenRow && (i & 1) == 0 && uvIndex + 1 < nv12.Length)
                 {
                     int u = ((-38 * r - 74 * g + 112 * b + 128) >> 8) + 128;
                     int v = ((112 * r - 94 * g - 18 * b + 128) >> 8) + 128;
-                    nv12[uvIndex++] = (byte)Math.Clamp(u, 0, 255);
-                    nv12[uvIndex++] = (byte)Math.Clamp(v, 0, 255);
+                    nv12[uvIndex++] = (byte)(u < 0 ? 0 : u > 255 ? 255 : u);
+                    nv12[uvIndex++] = (byte)(v < 0 ? 0 : v > 255 ? 255 : v);
                 }
             }
         }
-        return nv12;
     }
 
     public void Stop()
     {
-        if (!IsRunning) return;
-        IsRunning = false;
+        lock (_sync)
+        {
+            if (!IsRunning && _mmf == null) return;
+            IsRunning = false;
+            CleanupLocked();
+        }
+    }
 
+    private void CleanupLocked()
+    {
         try
         {
             if (_mfVirtualCamera != null)

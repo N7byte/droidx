@@ -107,7 +107,7 @@ public sealed class WebSocketSignalingServer : IDisposable
                 {
                     // Plain HTTP health check endpoint
                     var body = Encoding.UTF8.GetBytes(
-                        $"{{\"app\":\"DroidCamX\",\"status\":\"listening\",\"port\":{port}}}");
+                        $"{{\"app\":\"LensLink\",\"status\":\"listening\",\"port\":{port}}}");
                     var respHeader = Encoding.ASCII.GetBytes(
                         "HTTP/1.1 200 OK\r\n" +
                         "Content-Type: application/json\r\n" +

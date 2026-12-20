@@ -18,7 +18,7 @@ public sealed class DesktopSettings
 public sealed class DesktopSettingsService
 {
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string AppValueName = "DroidCamX";
+    private const string AppValueName = "LensLink";
 
     private readonly string _settingsFile;
 
@@ -26,12 +26,18 @@ public sealed class DesktopSettingsService
 
     public DesktopSettingsService()
     {
-        var dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "DroidCamX"
-        );
+        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var dir = Path.Combine(appData, "LensLink");
         Directory.CreateDirectory(dir);
         _settingsFile = Path.Combine(dir, "settings.json");
+
+        // Seamless migration from legacy DroidCamX settings
+        var legacyFile = Path.Combine(appData, "DroidCamX", "settings.json");
+        if (!File.Exists(_settingsFile) && File.Exists(legacyFile))
+        {
+            try { File.Copy(legacyFile, _settingsFile, overwrite: false); } catch { }
+        }
+
         Load();
     }
 

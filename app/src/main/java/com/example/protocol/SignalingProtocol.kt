@@ -22,7 +22,8 @@ object ProtocolConstants {
     const val USB_ADB_PORT = 47472
     const val BLUETOOTH_SPP_UUID = "8e7f1a20-4c9b-4d3e-9a11-7b2c3d4e5f01"
     const val STANDARD_SPP_UUID = "00001101-0000-1000-8000-00805F9B34FB"
-    const val QR_SCHEME = "droidcamx"
+    const val QR_SCHEME = "lenslink"
+    const val LEGACY_QR_SCHEME = "droidcamx"
     const val QR_HOST = "pair"
 
     // Binary frame headers over USB/WebSocket direct fallback transport
@@ -186,7 +187,9 @@ data class QrPairingPayload(
         fun parse(raw: String): QrPairingPayload? {
             return runCatching {
                 val uri = Uri.parse(raw.trim())
-                if (!uri.scheme.equals(ProtocolConstants.QR_SCHEME, ignoreCase = true) ||
+                val isSupportedScheme = uri.scheme.equals(ProtocolConstants.QR_SCHEME, ignoreCase = true) ||
+                    uri.scheme.equals(ProtocolConstants.LEGACY_QR_SCHEME, ignoreCase = true)
+                if (!isSupportedScheme ||
                     !uri.host.equals(ProtocolConstants.QR_HOST, ignoreCase = true)
                 ) {
                     return null

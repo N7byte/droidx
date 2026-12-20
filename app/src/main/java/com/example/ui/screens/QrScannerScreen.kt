@@ -144,7 +144,7 @@ fun QrScannerScreen(
                                                         }
                                                         break
                                                     } else if (!alreadyHandled.get()) {
-                                                        scanError = "Not a DroidCamX pairing QR code"
+                                                        scanError = "Not a LensLink pairing QR code"
                                                     }
                                                 }
                                             }
@@ -227,7 +227,7 @@ fun QrScannerScreen(
             border = BorderStroke(1.dp, tokens.hudBorder)
         ) {
             Text(
-                text = scanError ?: "Point camera at the QR code in DroidCamX Desktop",
+                text = scanError ?: "Point camera at the QR code in LensLink Desktop",
                 color = Color.White,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)

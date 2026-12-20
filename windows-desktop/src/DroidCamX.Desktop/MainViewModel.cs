@@ -47,9 +47,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private int _previewFramePending;
     private int _usbDecodePending;
 
-    private static readonly System.Windows.Media.Brush EmeraldBrush = CreateFrozenBrush(0x22, 0xC5, 0x5E);
-    private static readonly System.Windows.Media.Brush AmberBrush = CreateFrozenBrush(0xF5, 0x9E, 0x0B);
-    private static readonly System.Windows.Media.Brush MutedBrush = CreateFrozenBrush(0x5F, 0x66, 0x73);
+    private static readonly System.Windows.Media.Brush EmeraldBrush = CreateFrozenBrush(0x05, 0x96, 0x69);
+    private static readonly System.Windows.Media.Brush AmberBrush = CreateFrozenBrush(0xD9, 0x77, 0x06);
+    private static readonly System.Windows.Media.Brush MutedBrush = CreateFrozenBrush(0x94, 0xA3, 0xB8);
 
     private static System.Windows.Media.Brush CreateFrozenBrush(byte r, byte g, byte b)
     {
@@ -112,7 +112,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 s.Contains("Connecting", StringComparison.OrdinalIgnoreCase) ||
                 s.Contains("Reconnecting", StringComparison.OrdinalIgnoreCase) ||
                 s.Contains("answer sent", StringComparison.OrdinalIgnoreCase) ||
-                s.Contains("Checking USB", StringComparison.OrdinalIgnoreCase))
+                s.Contains("Checking USB", StringComparison.OrdinalIgnoreCase) ||
+                s.Contains("Downloading", StringComparison.OrdinalIgnoreCase) ||
+                s.Contains("Extracting", StringComparison.OrdinalIgnoreCase) ||
+                s.Contains("Setting up USB", StringComparison.OrdinalIgnoreCase))
             {
                 return AmberBrush;
             }
@@ -297,6 +300,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 IsStreaming = connected;
                 ConnectionStatus = connected ? "Live WebRTC Stream" : "WebRTC negotiating / reconnecting…";
+            });
+        };
+
+        _signaling.StreamConfigReceived += cfg =>
+        {
+            RunOnUi(() =>
+            {
+                ConnectionStatus = $"Stream configured • {cfg.Width}×{cfg.Height} @ {cfg.Fps} FPS ({cfg.Codec})";
             });
         };
 
@@ -523,6 +534,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public async Task ConnectUsbAsync()
     {
         ConnectionMode = "USB (ADB Tunnel)";
+        ConnectionStatus = "Checking USB driver (ADB)…";
+
+        var adbReady = await _usb.EnsureAdbAvailableAsync(
+            onProgress: msg => RunOnUi(() => ConnectionStatus = msg)
+        );
+        if (!adbReady)
+        {
+            ConnectedDeviceName = "USB Setup Required";
+            ConnectionStatus = _usb.LastError ?? "ADB could not be set up.";
+            return;
+        }
+
         ConnectionStatus = "Checking USB devices via ADB…";
 
         var devices = await _usb.ListDevicesAsync();
@@ -561,9 +584,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public async Task SendRemoteCommandAsync(string command)
     {
         var payload = new RemoteControlPayload(command);
-        await _signaling.SendRemoteControlAsync(payload);
-        await _usb.SendRemoteControlAsync(payload);
-        await _bluetooth.SendRemoteControlAsync(payload);
+        try { await _signaling.SendRemoteControlAsync(payload); } catch { }
+        try { await _usb.SendRemoteControlAsync(payload); } catch { }
+        try { await _bluetooth.SendRemoteControlAsync(payload); } catch { }
     }
 
     private (int Width, int Height) ParseSelectedResolution()

@@ -32,9 +32,9 @@ class ExampleRobolectricTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun `app name matches DroidCamX`() {
+    fun `app name matches LensLink`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        assertEquals("DroidCamX", context.getString(R.string.app_name))
+        assertEquals("LensLink", context.getString(R.string.app_name))
     }
 
     @Test
@@ -44,7 +44,7 @@ class ExampleRobolectricTest {
         assertEquals(ThemePreference.BLUSH, ThemePreference.fromStored("BLUSH"))
         assertEquals(ThemePreference.MINT, ThemePreference.fromStored("MINT"))
         assertEquals(ThemePreference.LIGHT, ThemePreference.fromStored("LIGHT"))
-        assertEquals(ThemePreference.NIGHT, ThemePreference.fromStored("UNKNOWN"))
+        assertEquals(ThemePreference.LIGHT, ThemePreference.fromStored("UNKNOWN"))
     }
 
     @Test
@@ -69,6 +69,12 @@ class ExampleRobolectricTest {
         assertEquals("192.168.1.99", mixedCase!!.host)
         assertEquals("tok123", mixedCase.token)
         assertEquals("MyPC", mixedCase.pcName)
+
+        val newScheme = QrPairingPayload.parse("lenslink://pair?host=192.168.1.77&port=47471&token=newtok&name=LensPC")
+        assertNotNull(newScheme)
+        assertEquals("192.168.1.77", newScheme!!.host)
+        assertEquals("newtok", newScheme.token)
+        assertEquals("LensPC", newScheme.pcName)
     }
 
     @Test
